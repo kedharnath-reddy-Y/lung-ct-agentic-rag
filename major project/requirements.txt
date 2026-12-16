@@ -1,0 +1,13 @@
+torch
+torchvision
+albumentations
+opencv-python-headless
+Pillow
+numpy
+pandas
+scikit-learn
+matplotlib
+seaborn
+imagehash
+grad-cam
+tqdm

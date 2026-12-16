@@ -20,3 +20,9 @@ papers/
 *.docx
 Claude-*.md
 kaggle.json
+
+# Local experiments and test files
+/lung_cancer_classification_colab_v*.ipynb
+/major project/*.ipynb
+/major project/requirements.txt
+/tests/

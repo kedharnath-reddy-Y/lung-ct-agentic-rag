@@ -1,0 +1,14 @@
+{
+  "fast": false,
+  "seed": 42,
+  "aligned": 51,
+  "nlst": 12,
+  "failures": 0,
+  "processed": {
+    "LUNG1": 51,
+    "IQ normal": 51,
+    "IQ malignant": 51,
+    "NLST negative": 12
+  },
+  "iq_patient_ids_verified": false
+}

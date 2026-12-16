@@ -14,14 +14,7 @@ from src.agents.agent_7_report import report_agent
 # 🚦 CONDITIONAL ROUTING FUNCTIONS
 # ─────────────────────────────────────────────────────────────────────────────
 def route_after_preprocessing(state: DiagnosticState) -> str:
-    """
-    After preprocessing: proceed to classifier only if image is valid.
-    If invalid, skip directly to report (which will show the error).
-    """
-    if state.get("is_valid_image", False):
-        return "classifier"
-    else:
-        return "report"
+    return "classifier" if state.get("is_valid_image") else END
 
 
 def route_after_uncertainty(state: DiagnosticState) -> str:
@@ -55,13 +48,13 @@ def build_diagnostic_graph() -> StateGraph:
 
     # ── Add edges (the pipeline flow) ────────────────────────────────────
 
-    # Preprocessing → (conditional) → Classifier or Report
+    # Preprocessing → (conditional) → Classifier or stop
     graph.add_conditional_edges(
         "preprocessing",
         route_after_preprocessing,
         {
             "classifier": "classifier",
-            "report": "report",
+            END: END,
         },
     )
 

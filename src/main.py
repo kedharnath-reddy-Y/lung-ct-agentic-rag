@@ -87,7 +87,7 @@ def run_single(image_path: str, verbose: bool = True) -> dict:
 
     # Print the report
     if verbose:
-        report = result.get("final_report", "No report generated")
+        report = result.get("final_report") or result.get("preprocessing_notes")
         print(report)
         print()
 

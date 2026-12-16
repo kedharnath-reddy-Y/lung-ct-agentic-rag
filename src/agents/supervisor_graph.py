@@ -1,5 +1,6 @@
 from langgraph.graph import StateGraph, END
 
+from src.agents.supervisor import supervisor_agent
 from src.agents.agent_0_state import DiagnosticState
 from src.agents.agent_1_prep import preprocessing_agent
 from src.agents.agent_2_classifier import classifier_agent
@@ -22,6 +23,46 @@ def route_after_uncertainty(state: DiagnosticState) -> str:
     return "retrieval" if state.get("prediction") else "report"
 
 
+def after_retrieval(state):
+    if state.get("retrieved_evidence"):
+        return "supervisor"
+    if state.get("action") == "retrieve_again" or state["agent_trace"][-1]["status"] == "INDEX_ERROR":
+        return "verifier"
+    return "supervisor"
+
+
+def after_verification(state):
+    if state.get("retrieved_evidence") and not state["verification_result"] and state.get("action") == "summarize":
+        return "supervisor"
+    return "done"
+
+
+def add_reference_steps(graph, finish):
+    graph.add_node("retrieval", retrieval_agent)
+    graph.add_node("supervisor", supervisor_agent)
+    graph.add_node("reasoning", reasoning_agent)
+    graph.add_node("verifier", verifier_agent)
+    graph.add_conditional_edges("retrieval", after_retrieval,
+                                {"supervisor": "supervisor", "verifier": "verifier"})
+    graph.add_conditional_edges("supervisor", lambda state: state["action"], {
+        "summarize": "reasoning", "quote": "reasoning",
+        "retrieve_again": "retrieval", "withhold": "verifier",
+    })
+    graph.add_edge("reasoning", "verifier")
+    graph.add_conditional_edges("verifier", after_verification,
+                                {"supervisor": "supervisor", "done": finish})
+
+
+def build_reference_graph():
+    graph = StateGraph(DiagnosticState)
+    add_reference_steps(graph, END)
+    graph.set_entry_point("retrieval")
+    return graph.compile()
+
+
+reference_pipeline = build_reference_graph()
+
+
 def build_diagnostic_graph() -> StateGraph:
     """
     Constructs the LangGraph StateGraph with all 7 agent nodes
@@ -38,9 +79,7 @@ def build_diagnostic_graph() -> StateGraph:
     graph.add_node("preprocessing",    preprocessing_agent)   # Agent 1
     graph.add_node("classifier",       classifier_agent)      # Agent 2
     graph.add_node("uncertainty_gate", uncertainty_gate_agent) # Agent 3
-    graph.add_node("retrieval",        retrieval_agent)        # Agent 4
-    graph.add_node("reasoning",        reasoning_agent)        # Agent 5
-    graph.add_node("verifier",         verifier_agent)         # Agent 6
+    add_reference_steps(graph, "report")
     graph.add_node("report",           report_agent)           # Agent 7
 
     # ── Set the entry point ──────────────────────────────────────────────
@@ -70,15 +109,6 @@ def build_diagnostic_graph() -> StateGraph:
             "report": "report",
         },
     )
-
-    # Retrieval → Reasoning (always)
-    graph.add_edge("retrieval", "reasoning")
-
-    # Reasoning → Verifier (always)
-    graph.add_edge("reasoning", "verifier")
-
-    # Verifier → Report (always)
-    graph.add_edge("verifier", "report")
 
     # Report → END (always)
     graph.add_edge("report", END)

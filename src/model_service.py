@@ -215,7 +215,7 @@ class ModelService:
         from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 
         # Load image
-        pil_img = Image.open(image_path).convert("RGB").resize((IMAGE_SIZE, IMAGE_SIZE))
+        pil_img = Image.open(image_path).convert("RGB")
         img_np  = np.array(pil_img)
         norm_rgb = img_np.astype(np.float32) / 255.0
 
@@ -229,9 +229,10 @@ class ModelService:
 
         # Generate Grad-CAM
         target_layer = [self.model.backbone.layer4[-1]]
-        cam = GradCAM(model=self.model, target_layers=target_layer)
         targets = [ClassifierOutputTarget(pred_idx)]
-        grayscale_cam = cam(input_tensor=tensor, targets=targets)[0]
+        with GradCAM(model=self.model, target_layers=target_layer) as cam:
+            heatmap = cam(input_tensor=tensor, targets=targets)[0]
+        grayscale_cam = np.asarray(Image.fromarray(heatmap).resize(pil_img.size, Image.Resampling.BILINEAR))
 
         # Create overlay
         overlay = show_cam_on_image(norm_rgb, grayscale_cam, use_rgb=True)

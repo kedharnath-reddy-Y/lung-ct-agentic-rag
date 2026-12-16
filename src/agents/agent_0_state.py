@@ -75,6 +75,8 @@ class DiagnosticState(TypedDict):
     risk_level: Optional[str]
 
     # ── Retrieval Agent (RAG — Phase 3) ──────────────────────────────────
+    action: str
+    retry: bool
     topic: Optional[str]
     retrieved_evidence: Optional[list]
 

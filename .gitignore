@@ -26,3 +26,4 @@ kaggle.json
 /major project/*.ipynb
 /major project/requirements.txt
 /tests/
+/knowledge_base/.cache/

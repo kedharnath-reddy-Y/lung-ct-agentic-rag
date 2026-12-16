@@ -134,7 +134,7 @@ def report_agent(state: DiagnosticState) -> dict:
     verification_notes = state.get("verification_notes", "")
     if verification is not None:
         lines.append("═" * 62)
-        lines.append("  ✅ QUOTE VERIFICATION")
+        lines.append("  ✅ EVIDENCE CHECK")
         lines.append("═" * 62)
         status = "PASSED ✅" if verification else "ISSUES FOUND ⚠️"
         lines.append(f"  Verification: {status}")
@@ -150,12 +150,7 @@ def report_agent(state: DiagnosticState) -> dict:
         for i, e in enumerate(evidence, 1):
             lines.append(f"  [{i}] {e['source']}")
             lines.append(f"      {e['url']}")
-            # Wrap long text
-            text = e["text"]
-            while len(text) > 55:
-                lines.append(f"      {text[:55]}")
-                text = text[55:]
-            lines.append(f"      {text}")
+            lines.append(f"      {e['text']}")
             lines.append("")
 
     # ━━━ AGENT PIPELINE TRACE ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

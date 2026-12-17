@@ -27,3 +27,4 @@ kaggle.json
 /major project/requirements.txt
 /tests/
 /knowledge_base/.cache/
+.streamlit/secrets.toml

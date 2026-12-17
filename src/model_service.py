@@ -107,10 +107,12 @@ class ModelService:
         # ── Load model ───────────────────────────────────────────────────
         self.model = LungCancerResNet50(num_classes=NUM_CLASSES)
 
-        checkpoint = torch.load(model_path, map_location=self.device, weights_only=False)
+        checkpoint = torch.load(model_path, map_location=self.device, weights_only=True)
 
         # Handle both dict checkpoints and raw state_dicts
         if isinstance(checkpoint, dict) and "model_state_dict" in checkpoint:
+            if list(checkpoint.get("classes", CLASSES)) != CLASSES:
+                raise ValueError("Checkpoint class order does not match the app.")
             self.model.load_state_dict(checkpoint["model_state_dict"])
             # Extract calibration temperature if saved
             self.temperature = checkpoint.get("temperature", 1.0)

@@ -1,0 +1,8 @@
+[theme]
+base = "light"
+primaryColor = "#34C3EB"
+textColor = "#112F43"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#E4F8FE"
+[server]
+maxUploadSize = 8

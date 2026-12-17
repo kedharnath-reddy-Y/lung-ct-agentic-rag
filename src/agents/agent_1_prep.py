@@ -23,6 +23,10 @@ def image_pattern(image):
 
 @lru_cache(maxsize=1)
 def training_patterns():
+    # Cloud deployments use the same normalized 20 x 20 patterns.
+    bundled = DATA_DIR.parents[1] / "knowledge_base" / "ct_patterns.npy"
+    if not (DATA_DIR / "train").exists() and bundled.exists():
+        return np.load(bundled, allow_pickle=False)
     patterns = []
     for path in (DATA_DIR / "train").glob("*/*"):
         if path.suffix.lower() in FORMATS:
@@ -50,6 +54,8 @@ def preprocessing_agent(state: DiagnosticState) -> dict:
 
     try:
         with Image.open(path) as image:
+            if image.width * image.height > 4_000_000:
+                return reject("Use a slice with at most four million pixels.")
             if min(image.size) < 32:
                 return reject("Image too small. Upload a larger chest CT slice.")
             sample = np.asarray(image.convert("RGB").resize((96, 96)))

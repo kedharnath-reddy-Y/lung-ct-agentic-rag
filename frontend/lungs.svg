@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 180" fill="none" stroke="#88edda" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 180" fill="none" stroke="#34C3EB" aria-hidden="true">
 <circle cx="100" cy="90" r="85" opacity=".25"/><circle cx="100" cy="90" r="73" opacity=".35"/>
 <g stroke-width="3" stroke-linecap="round">
-<path id="lung" fill="#71dfd522" d="M88 58Q83 29 56 62T39 136Q46 145 79 131Q90 128 90 111Z"/>
+<path id="lung" fill="#34C3EB33" d="M88 58Q83 29 56 62T39 136Q46 145 79 131Q90 128 90 111Z"/>
 <use href="#lung" transform="translate(200 0) scale(-1 1)"/>
 <path d="M100 30V72L66 100M100 72L134 100M78 90L76 114M122 90L124 114M65 81L78 90M135 81L122 90"/>
 </g></svg>

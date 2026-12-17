@@ -26,24 +26,20 @@ from src.rag.build import CORPUS
 st.set_page_config(page_title="Lung CT research", layout="wide")
 from src.rag.models import install
 
-icon = base64.b64encode(Path(__file__).with_name("frontend").joinpath("lungs.svg").read_bytes()).decode()
-st.html("""
-<style>
-.block-container {max-width:1160px;padding-top:4rem}
-.ct-hero {background:radial-gradient(circle at 93% 50%,#167776,#10374a 44%,#0b253a);
- color:white;padding:30px 34px;border-radius:22px;position:relative;overflow:hidden}
-.ct-hero small {font:bold 12px monospace;letter-spacing:2px;color:#88edda}
-.ct-hero h1 {font-size:clamp(30px,4vw,46px);color:white;margin:0!important;padding:12px 0!important;letter-spacing:-1.5px}
-.ct-hero img {position:absolute;right:4%;top:0;height:100%;width:200px}
-@media(max-width:800px){.ct-hero img{display:none}.ct-hero{padding:22px}}
-[data-testid="stVerticalBlockBorderWrapper"] {background:white}
-</style>
-<div class="ct-hero">
-<small>THORACIC IMAGING &nbsp; / &nbsp; RESEARCH PROTOTYPE</small>
-<h1>Lung CT research</h1>
-Compare model scores, inspect Grad-CAM and explore cited evidence.
-<img alt="" src="data:image/svg+xml;base64,LUNG_ICON"></div>
-""".replace("LUNG_ICON", icon))
+assets = Path(__file__).with_name("frontend")
+icon = base64.b64encode((assets / "lungs.svg").read_bytes()).decode()
+
+with st.container(horizontal=True, vertical_alignment="center", key="masthead"):
+    with st.container():
+        st.html(f"""
+        <div class="brand">
+          <img alt="" src="data:image/svg+xml;base64,{icon}">
+          <div><small>THORACIC IMAGING</small><h1>Lung CT research</h1></div>
+        </div>""")
+    dark = st.toggle("Dark mode", value=True, key="dark_mode")
+
+theme = "dark" if dark else "light"
+st.html(f'<style>{(assets / "spectrum.css").read_text()}</style><span id="ct-{theme}" hidden></span>')
 
 
 @st.cache_resource
@@ -80,7 +76,7 @@ def analyze(upload):
 
 
 
-scan, library = st.tabs(["Analyze image", "Search references"])
+scan, library = st.tabs([":material/radiology: Image review", ":material/menu_book: References"])
 
 
 def reasoning_mode(result):
@@ -107,10 +103,15 @@ with library:
     with st.form("references"):
         query = st.text_input("Search NCI and USPSTF references", placeholder="Try squamous cell carcinoma")
         submitted = st.form_submit_button("Search")
+    if submitted:
+        st.session_state.pop("reference_answer", None)
     if submitted and query.strip():
         if not prepare_references():
             st.warning("Some reference models are unavailable. Search may use keyword matching and direct quotes.")
         answer = reference_pipeline.invoke({"topic": query.strip(), "agent_trace": []})
+        st.session_state.reference_answer = answer
+    if "reference_answer" in st.session_state:
+        answer = st.session_state.reference_answer
         if answer["retrieved_evidence"]:
             st.text(answer["clinical_reasoning"])
             st.caption(answer["verification_notes"] + " · " + reasoning_mode(answer))
@@ -122,51 +123,57 @@ with library:
 
 
 with scan:
-    entry, guide = st.columns([3, 2], gap="medium")
-    with entry.container(border=True):
-        st.subheader("Upload a chest CT", anchor=False)
-        st.caption("Use one de-identified axial slice. Remove names, IDs and embedded labels.")
-        upload = st.file_uploader("Choose a CT image", type=["png", "jpg", "jpeg"],
-                                  on_change=lambda: st.session_state.pop("result", None))
-        start = st.button("Analyze image", type="primary", icon=":material/radiology:",
-                          width="stretch", disabled=upload is None)
-    with guide.container(border=True):
-        st.subheader("How it works", anchor=False)
-        st.markdown("**01　Check the slice**  \nScreen image quality and CT appearance.")
-        st.markdown("**02　Compare four classes**  \nResNet-50 scores the slice and flags uncertainty.")
-        st.markdown("**03　Review the evidence**  \nLangGraph agents retrieve and check sources for your report.")
+    reviewing = bool(st.session_state.get("result", {}).get("prediction"))
+    with st.expander("Change image" if reviewing else "New analysis", expanded=not reviewing):
+        entry, guide = st.columns([3, 2], gap="medium")
+        with entry.container():
+            st.subheader("Upload a chest CT", anchor=False)
+            st.caption("Use one de-identified axial slice. Remove names, IDs and embedded labels.")
+            upload = st.file_uploader("Choose a CT image", type=["png", "jpg", "jpeg"],
+                                      on_change=lambda: st.session_state.pop("result", None))
+            start = st.button("Analyze image", type="primary", icon=":material/radiology:",
+                              width="stretch", disabled=upload is None)
+        with guide.container(key="guide"):
+            st.subheader("How it works", anchor=False)
+            st.markdown("**01　Check the slice**  \nScreen image quality and CT appearance.")
+            st.markdown("**02　Compare four classes**  \nResNet-50 scores the slice and flags uncertainty.")
+            st.markdown("**03　Review the evidence**  \nLangGraph agents retrieve and check sources for your report.")
     st.caption("Research use only · Single CT image · All results require expert review")
     if start:
         if not prepare_references():
             st.warning("Some reference models are unavailable. Results may use direct quotes.")
         with st.spinner("Checking the image, running ResNet-50 and verifying references…"):
             st.session_state.result = analyze(upload)
+        st.rerun()
     if upload and "result" in st.session_state:
         result = st.session_state.result
         prediction = result.get("prediction")
         if not prediction:
             st.error(result.get("error") or result["preprocessing_notes"])
         else:
-            st.divider()
-            st.subheader("Image review")
-            label, score, uncertainty = st.columns([2, 1, 1])
-            label.metric("Highest scoring class", prediction["predicted_label"], border=True)
-            score.metric("Model score", f"{prediction['confidence']:.1%}", border=True)
-            uncertainty.metric("Model uncertainty", result["risk_level"].title(), border=True)
-            st.caption("Scores describe the model output. They do not estimate a patient’s cancer risk.")
+            st.subheader("Side-by-side review", anchor=False)
             if result["needs_escalation"]:
                 st.warning("**Inconclusive result · Expert review required**  \n" + result["escalation_reason"])
-            left, right = st.columns([3, 2], gap="large")
-            with left:
-                original, overlay = st.columns(2)
-                original.image(upload, caption="Input slice", width="stretch")
-                overlay.image(result["overlay"], caption="Grad-CAM", width="stretch")
-                st.caption("Color shows which image regions influenced the model score.")
-            with right:
-                st.subheader("Class scores")
-                for label, score in sorted(prediction["probabilities"].items(), key=lambda pair: -pair[1]):
-                    st.progress(float(score), text=f"{label} · {score:.2%}")
-                st.caption(f"Top two separated by {prediction['margin'] * 100:.1f} percentage points")
+            original, overlay = st.columns(2)
+            with original.container(key="original"):
+                st.html('<div class="scan-title">AXIAL CT <b>Original</b></div>')
+                st.image(upload.getvalue(), width="stretch")
+            with overlay.container(key="overlay"):
+                st.html('<div class="scan-title">MODEL ATTENTION <b>Grad-CAM</b></div>')
+                st.image(result["overlay"], width="stretch")
+            st.caption("Grad-CAM highlights regions that influenced the model score.")
+            with st.container(key="scores"):
+                summary, bars = st.columns(2, gap="medium")
+                with summary:
+                    st.html(f'<div class="score"><small>RESNET-50 · TOP SCORE</small>'
+                            f'<strong>{prediction["confidence"]:.1%}</strong></div>')
+                    st.subheader(prediction["predicted_label"], anchor=False)
+                    st.write("Model uncertainty · " + result["risk_level"].title())
+                with bars:
+                    for label, score in sorted(prediction["probabilities"].items(), key=lambda pair: -pair[1]):
+                        st.progress(float(score), text=f"{label} · {score:.2%}")
+                    st.caption(f"Top two separated by {prediction['margin'] * 100:.1f} percentage points")
+            st.caption("Scores describe model output. They do not estimate a patient’s cancer risk.")
             if result.get("clinical_reasoning"):
                 st.subheader("Reference background")
                 st.caption("Background on the top class only. These sources cannot confirm the classification.")

@@ -1,5 +1,6 @@
 """Install the small CPU models with python -m src.rag.models."""
 from functools import lru_cache
+from time import time_ns
 
 import numpy as np
 import requests
@@ -23,13 +24,23 @@ def install():
             if target.exists():
                 continue
             url = f"https://huggingface.co/Xenova/{name}/resolve/{revision}/{filename}"
-            with requests.get(url, stream=True, timeout=60) as response:
-                response.raise_for_status()
-                temp = target.with_suffix(".part")
-                with temp.open("wb") as output:
-                    for chunk in response.iter_content(1024 * 1024):
-                        output.write(chunk)
-                temp.replace(target)
+            for attempt in range(2):
+                # A cached redirect can expire before the model is downloaded.
+                params = {"download": "true", "retry": time_ns()} if attempt else None
+                try:
+                    with requests.get(url, params=params, stream=True, timeout=(8, 35)) as response:
+                        response.raise_for_status()
+                        temp = target.with_suffix(".part")
+                        with temp.open("wb") as output:
+                            for chunk in response.iter_content(1024 * 1024):
+                                output.write(chunk)
+                        temp.replace(target)
+                    break
+                except requests.RequestException as exc:
+                    status = exc.response.status_code if exc.response is not None else "connection"
+                    print("Reference download failed", role, target.name, status)
+                    if attempt:
+                        raise
             print(name, target.name)
 
 

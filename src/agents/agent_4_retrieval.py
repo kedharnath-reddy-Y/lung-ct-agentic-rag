@@ -1,28 +1,47 @@
+import re
+
 from src.agents.agent_0_state import DiagnosticState
 from src.config import CLASSES
 from src.rag.search import search
 
 
+def definition_topic(topic):
+    term = re.sub(r"^(?:what is|define|explain) (?:a |an )?", "", topic.lower().strip()).rstrip(" ?.")
+    return next((label for label in CLASSES if term == label.replace(".", " ")), None)
+
+
+def patient_passages(label):
+    # Filter on the body. NCI groups all three definitions under one heading.
+    term = label.replace(".", " ")
+    normal = label == "normal"
+    query = "false-negative screening test results normal" if normal else term + " is a type of lung cancer"
+    docs = search(query, patient_phrase="false-negative" if normal else query, limit=1)
+    if docs and not normal:
+        docs += search("needle biopsy tissue microscope signs of cancer",
+                       patient_phrase="checked under the microscope for signs of cancer", limit=1)
+    return docs
+
+
 def retrieval_agent(state: DiagnosticState) -> dict:
     prediction = state.get("prediction") or {}
-    label = prediction.get("predicted_class", "")
-    query = label.replace(".", " ") if label in CLASSES else ""
-    if label == "normal":
-        query = "false-negative screening test results normal"
-
-    section = "false-negative" if label == "normal" else query
-    if not prediction:
-        query = state.get("topic", "")
+    query = state.get("topic") or ""
+    screening = query in {"false-positive screening results", "false-negative screening results"}
+    label = prediction.get("predicted_class") if prediction else definition_topic(query)
     retry = state.get("action") == "retrieve_again"
+    is_slice = prediction.get("model") == "V5"
+    if prediction and not is_slice:
+        query = label.replace(".", " ") if label in CLASSES else ""
     try:
-        if retry and section:
-            # A source may discuss the subtype under a more general heading.
-            evidence = [doc for doc in search(query, limit=8)
-                        if section in doc["text"].lower()][:3]
-        elif retry:
-            evidence = search(query, broaden=True)
+        if screening and (not prediction or is_slice):
+            evidence = search(query, patient_phrase=query.split()[0], limit=1)
+        elif label in CLASSES and not retry:
+            evidence = patient_passages(label)
+        elif label in CLASSES:
+            term = "false-negative" if label == "normal" else label.replace(".", " ")
+            evidence = [doc for doc in search(term, limit=8, broaden=True)
+                        if term in doc["text"].lower() and "/hp/" not in doc.get("url", "")][:1]
         else:
-            evidence = search(query, section=section)
+            evidence = search(query, broaden=retry) if query else []
         status = "COMPLETED" if evidence else "NO_EVIDENCE"
     except (OSError, ValueError, KeyError, RuntimeError):
         evidence = []

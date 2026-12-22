@@ -56,3 +56,26 @@ header[data-testid="stHeader"] {background:var(--page);color:var(--ink)}
 .stApp [data-testid="stFileUploaderDropzone"] :is(span,div,small):not(button *) {color:var(--muted)}
 .stApp [data-testid="stCaptionContainer"] p {color:var(--muted)}
 .stApp .brand h1 {padding:0!important}
+
+/* V5 review */
+.stApp .block-container {padding-top:3rem;max-width:1140px}
+.stApp .v5-summary {display:grid;grid-template-columns:1.4fr 1fr .7fr 1.15fr;gap:12px;background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:18px 22px}
+.v5-summary small,.v5-pair figcaption {font:600 12px monospace;letter-spacing:1.25px;color:var(--muted)}
+.v5-summary strong {display:block;font:600 clamp(16px,1.7vw,24px)/1.4 system-ui;color:var(--ink);letter-spacing:-.6px}
+.v5-summary div:first-child strong {color:var(--accent)}
+.v5-summary em {font:400 15px system-ui;color:var(--muted)}
+.v5-pair {display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.v5-pair figure {background:#050a0e;border-radius:16px;border:1px solid var(--edge);margin:0;overflow:hidden}
+.v5-pair figcaption {display:flex;justify-content:space-between;align-items:center;background:#0b202c;color:#bceffd;padding:10px 16px}
+.v5-pair figcaption span {letter-spacing:.2px;color:white;font:500 14px system-ui}
+.v5-pair img {display:block;width:100%;height:auto;max-height:clamp(290px,45vh,470px);object-fit:contain}
+.v5-legend {display:flex;justify-content:center;flex-wrap:wrap;gap:8px 24px;padding-top:12px;color:var(--ink);font-size:14px}
+.v5-legend i {display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.v5-legend .hot {width:30px;border-radius:4px;background:linear-gradient(90deg,#6c206e,#ef5932,#ffe369)}
+.v5-legend .rim {border:2px solid #28c4ef}
+.v5-legend .dot {background:#ffda3c;border:1px solid #a69022}
+.stApp [data-baseweb="select"]>div,.stApp button[kind="segmented_control"] {background:var(--page);color:var(--ink);border-color:var(--edge)}
+@media(max-width:700px){
+  .stApp .v5-summary {grid-template-columns:1fr 1fr;padding:12px}
+  .v5-pair {grid-template-columns:1fr}
+}

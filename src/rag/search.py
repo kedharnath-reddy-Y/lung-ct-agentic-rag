@@ -49,7 +49,7 @@ def build_index(version):
     return documents, vectorizer, sparse, index
 
 
-def search(query, limit=3, section="", broaden=False):
+def search(query, limit=3, section="", broaden=False, patient_phrase=""):
     if not query.strip() or not CORPUS.exists() or limit < 1:
         return []
     documents, vectorizer, sparse, index = build_index(CORPUS.stat().st_mtime_ns)
@@ -68,10 +68,12 @@ def search(query, limit=3, section="", broaden=False):
         threshold = 0.25
 
     candidates = [i for i in scores.argsort()[::-1]
-                  if section in documents[i]["source"].lower()]
+                  if section in documents[i]["source"].lower()
+                  and (not patient_phrase or ("/patient/" in documents[i]["url"]
+                       and patient_phrase in documents[i]["text"].lower()))]
     if not candidates or scores[candidates[0]] < threshold:
         return []
-    if not section and (CACHE / "rank/model_quantized.onnx").exists():
+    if not section and not patient_phrase and (CACHE / "rank/model_quantized.onnx").exists():
         candidates = candidates[:32 if broaden else 12]
         pairs = [(query, documents[i]["source"] + " " + documents[i]["text"]) for i in candidates]
         logits, _ = run("rank", pairs)

@@ -47,7 +47,7 @@ def configure_groq():
 
 
 configure_groq()
-assets = Path(__file__).with_name("frontend")
+assets = Path(__file__).resolve().parent / "src" / "frontend"
 icon = base64.b64encode((assets / "lungs.svg").read_bytes()).decode()
 
 with st.container(horizontal=True, vertical_alignment="center", key="masthead"):

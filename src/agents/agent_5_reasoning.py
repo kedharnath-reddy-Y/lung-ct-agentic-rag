@@ -1,15 +1,15 @@
 import json
 import os
 import re
-from pathlib import Path
 
 from pydantic import BaseModel
 
 from src.agents.agent_0_state import DiagnosticState
+from src.rag.build import CORPUS
 from src.rag.models import CACHE
 
 
-SUMMARIES = Path(__file__).resolve().parents[2] / "knowledge_base" / "summaries.json"
+SUMMARIES = CORPUS.with_name("summaries.json")
 
 
 class Explanation(BaseModel):

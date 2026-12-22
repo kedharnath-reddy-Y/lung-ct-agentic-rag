@@ -1,4 +1,4 @@
-"""Run from the project root with python -m unittest discover -s checks."""
+"""Run from the project root with python -m unittest discover -s src/tests -p test_v5.py."""
 from io import BytesIO
 from PIL import Image
 import os

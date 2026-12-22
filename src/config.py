@@ -16,14 +16,15 @@ from dotenv import load_dotenv
 # ─────────────────────────────────────────────────────────────────────────────
 PROJECT_ROOT = Path(__file__).resolve().parent.parent  # majorProject/
 load_dotenv(PROJECT_ROOT / ".env")
-MODEL_DIR    = PROJECT_ROOT / "major project" / "outputs" / "models"
-MODEL_PATH   = MODEL_DIR / "best_resnet50.pth"
-DATA_DIR     = PROJECT_ROOT / "major project" / "Data"
-OUTPUT_DIR   = PROJECT_ROOT / "outputs_phase2"
-
-# Create output directories
-for d in [OUTPUT_DIR, OUTPUT_DIR / "reports", OUTPUT_DIR / "gradcam", OUTPUT_DIR / "logs"]:
-    d.mkdir(parents=True, exist_ok=True)
+# Earlier four-class experiments are optional for the V5 app.
+EARLY_RUNS = PROJECT_ROOT / "Experiments" / "Classification" / "Early runs"
+MODEL_DIR = EARLY_RUNS / "Local training" / "outputs" / "models"
+MODEL_PATH = MODEL_DIR / "best_resnet50.pth"
+DATA_DIR = PROJECT_ROOT / "Data" / "Kaggle" / "Images"
+OUTPUT_DIR = EARLY_RUNS / "Legacy reports"
+if MODEL_DIR.is_dir() or DATA_DIR.is_dir():
+    for name in ("reports", "gradcam", "logs"):
+        (OUTPUT_DIR / name).mkdir(parents=True, exist_ok=True)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 🏷️ DIAGNOSTIC CLASS LABELS (must match training order)

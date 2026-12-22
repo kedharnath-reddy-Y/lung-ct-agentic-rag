@@ -1,6 +1,32 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch==2.8.0+cpu ; sys_platform == 'linux'
 torchvision==0.23.0+cpu ; sys_platform == 'linux'
+torch>=2.0.0 ; sys_platform != 'linux'
+torchvision>=0.15.0 ; sys_platform != 'linux'
+
+# Streamlit and reports
 streamlit>=1.52,<2
--r requirements-phase2.txt
+reportlab
+python-dotenv>=1.0.0
+colorama>=0.4.6
+
+# CT processing and localization
 pydicom==3.0.2
+Pillow>=10.0.0
+opencv-python-headless>=4.8.0
+albumentations>=2.0.0
+grad-cam>=1.5.0
+numpy>=1.24.0
+
+# Agents, retrieval and evidence checks
+langgraph>=0.2.0
+langchain>=0.3.0
+langchain-core>=0.3.0
+langchain-openai
+pydantic>=2.0.0
+beautifulsoup4
+requests
+scikit-learn
+faiss-cpu
+onnxruntime
+tokenizers>=0.22,<0.23

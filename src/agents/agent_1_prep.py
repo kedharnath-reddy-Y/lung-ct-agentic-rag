@@ -8,6 +8,7 @@ from PIL import Image
 
 from src.agents.agent_0_state import DiagnosticState
 from src.config import DATA_DIR
+from src.rag.build import CORPUS
 
 FORMATS = {".png", ".jpg", ".jpeg", ".bmp", ".tiff"}
 MIN_SIMILARITY = 0.48
@@ -24,7 +25,7 @@ def image_pattern(image):
 @lru_cache(maxsize=1)
 def training_patterns():
     # Cloud deployments use the same normalized 20 x 20 patterns.
-    bundled = DATA_DIR.parents[1] / "knowledge_base" / "ct_patterns.npy"
+    bundled = CORPUS.with_name("ct_patterns.npy")
     if not (DATA_DIR / "train").exists() and bundled.exists():
         return np.load(bundled, allow_pickle=False)
     patterns = []
@@ -75,7 +76,7 @@ def preprocessing_agent(state: DiagnosticState) -> dict:
     try:
         similarity = float(np.max(training_patterns() @ pattern))
     except (OSError, Image.DecompressionBombError):
-        return reject("CT validation unavailable. Check the reference images in major project/Data/train.")
+        return reject("CT validation unavailable. Check the reference images in Data/Kaggle/Images/train.")
     if similarity < MIN_SIMILARITY:
         return reject(invalid)
 

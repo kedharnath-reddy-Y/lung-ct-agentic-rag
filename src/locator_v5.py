@@ -13,7 +13,7 @@ from torch import nn
 from torch.nn import functional as F
 from torchvision.models import resnet18, resnet34
 
-ASSETS = Path(__file__).resolve().parents[1] / "outputs" / "v5"
+ASSETS = Path(__file__).resolve().parent / "models" / "v5"
 CHECKSUM = "5b8ce26bf2945845882a39749b31c753782e2521d6f41b3e5f6821133bc907d6"
 SIZE = 320
 device = "cpu"

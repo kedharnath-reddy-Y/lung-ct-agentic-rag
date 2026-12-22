@@ -82,6 +82,7 @@ class DiagnosticState(TypedDict):
 
     # ── Reasoning Agent ──────────────────────────────────────────────────
     explanation: Optional[dict]
+    reference_facts: list[dict]
     clinical_reasoning: Optional[str]
 
     # ── Verifier Agent ───────────────────────────────────────────────────

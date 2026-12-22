@@ -6,7 +6,8 @@ from threading import Lock
 os.environ.setdefault("NO_ALBUMENTATIONS_UPDATE", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+import cv2
+import numpy as np
 
 import streamlit as st
 from streamlit.runtime.scriptrunner import get_script_run_ctx
@@ -18,12 +19,15 @@ if __name__ == "__main__" and get_script_run_ctx(suppress_warning=True) is None:
     sys.argv = ["streamlit", "run", __file__, "--server.address=127.0.0.1", *sys.argv[1:]]
     sys.exit(cli.main())
 
-from src.agents.supervisor_graph import reference_pipeline, run_diagnostic_pipeline
+from src.agents.supervisor_graph import reference_pipeline
+from src.agents.slice_workflow import slice_pipeline, png
+from src.locator_v5 import ASSETS
 
-from src.report_pdf import make_pdf
+from src.report_pdf import make_slice_pdf
 from src.rag.build import CORPUS
+from src.rag.presentation import show_explanation
 
-st.set_page_config(page_title="Lung CT research", layout="wide")
+st.set_page_config(page_title="Lung CT review", layout="wide")
 from src.rag.models import install
 
 assets = Path(__file__).with_name("frontend")
@@ -34,7 +38,7 @@ with st.container(horizontal=True, vertical_alignment="center", key="masthead"):
         st.html(f"""
         <div class="brand">
           <img alt="" src="data:image/svg+xml;base64,{icon}">
-          <div><small>THORACIC IMAGING</small><h1>Lung CT research</h1></div>
+          <div><small>THORACIC IMAGING　 /　 V5</small><h1>Lung CT review</h1></div>
         </div>""")
     dark = st.toggle("Dark mode", value=True, key="dark_mode")
 
@@ -44,7 +48,7 @@ st.html(f'<style>{(assets / "spectrum.css").read_text()}</style><span id="ct-{th
 
 @st.cache_resource
 def workflow_lock():
-    # Grad-CAM registers hooks on the shared classifier.
+    # Limit concurrent CPU inference on the laptop.
     return Lock()
 
 
@@ -57,47 +61,18 @@ def prepare_references():
         return False
 
 
-def analyze(upload):
-    with workflow_lock(), NamedTemporaryFile(suffix=Path(upload.name).suffix) as image:
-        image.write(upload.getvalue())
-        image.flush()
-        result = run_diagnostic_pipeline(image.name)
-        if result.get("prediction"):
-            overlay = Path(result["grad_cam_path"])
-            try:
-                result["overlay"] = overlay.read_bytes()
-                result["pdf"] = make_pdf(result, upload.getvalue())
-            finally:
-                overlay.unlink(missing_ok=True)
-                for step in result["agent_trace"]:
-                    if step.get("report_saved_to"):
-                        Path(step["report_saved_to"]).unlink(missing_ok=True)
-        return result
-
-
-
 scan, library = st.tabs([":material/radiology: Image review", ":material/menu_book: References"])
-
-
-def reasoning_mode(result):
-    return next((step["mode"] for step in reversed(result["agent_trace"])
-                 if step["agent"] == "reasoning"), "No explanation")
-
-
-def show_sources(documents):
-    pages = {doc["url"].split("#")[0] for doc in documents}
-    st.caption(f"{len(documents)} retrieved passages · {len(pages)} distinct source page(s)")
-    for number, doc in enumerate(documents, 1):
-        with st.expander(f"[{number}] {doc['source']} · {doc['text'][:48]}…"):
-            st.write(doc["text"])
-            st.link_button("Open original source", doc["url"])
 
 
 with library:
     st.subheader("Reference library")
     st.caption("Search general topics only. Configured AI providers may receive your search text.")
     if CORPUS.exists():
-        documents = json.loads(CORPUS.read_text())
+        try:
+            documents = json.loads(CORPUS.read_text())
+        except (ValueError, OSError):
+            documents = []
+            st.warning("The local reference library could not be read.")
         pages = {doc["url"].split("#")[0] for doc in documents}
         st.caption(f"{len(documents)} passages · {len(pages)} source pages · NCI and USPSTF")
     with st.form("references"):
@@ -113,82 +88,149 @@ with library:
     if "reference_answer" in st.session_state:
         answer = st.session_state.reference_answer
         if answer["retrieved_evidence"]:
-            st.text(answer["clinical_reasoning"])
-            st.caption(answer["verification_notes"] + " · " + reasoning_mode(answer))
-            show_sources(answer["retrieved_evidence"])
+            show_explanation(answer)
         elif answer["agent_trace"][0]["status"] == "INDEX_ERROR":
             st.error("Reference index unavailable.")
         else:
             st.info("No matching passages found.")
 
 
-with scan:
-    reviewing = bool(st.session_state.get("result", {}).get("prediction"))
-    with st.expander("Change image" if reviewing else "New analysis", expanded=not reviewing):
-        entry, guide = st.columns([3, 2], gap="medium")
-        with entry.container():
-            st.subheader("Upload a chest CT", anchor=False)
-            st.caption("Use one de-identified axial slice. Remove names, IDs and embedded labels.")
-            upload = st.file_uploader("Choose a CT image", type=["png", "jpg", "jpeg"],
-                                      on_change=lambda: st.session_state.pop("result", None))
-            start = st.button("Analyze image", type="primary", icon=":material/radiology:",
-                              width="stretch", disabled=upload is None)
-        with guide.container(key="guide"):
-            st.subheader("How it works", anchor=False)
-            st.markdown("**01　Check the slice**  \nScreen image quality and CT appearance.")
-            st.markdown("**02　Compare four classes**  \nResNet-50 scores the slice and flags uncertainty.")
-            st.markdown("**03　Review the evidence**  \nLangGraph agents retrieve and check sources for your report.")
-    st.caption("Research use only · Single CT image · All results require expert review")
-    if start:
-        if not prepare_references():
-            st.warning("Some reference models are unavailable. Results may use direct quotes.")
-        with st.spinner("Checking the image, running ResNet-50 and verifying references…"):
-            st.session_state.result = analyze(upload)
-        st.rerun()
-    if upload and "result" in st.session_state:
-        result = st.session_state.result
-        prediction = result.get("prediction")
-        if not prediction:
-            st.error(result.get("error") or result["preprocessing_notes"])
-        else:
-            st.subheader("Side-by-side review", anchor=False)
-            if result["needs_escalation"]:
-                st.warning("**Inconclusive result · Expert review required**  \n" + result["escalation_reason"])
-            original, overlay = st.columns(2)
-            with original.container(key="original"):
-                st.html('<div class="scan-title">AXIAL CT <b>Original</b></div>')
-                st.image(upload.getvalue(), width="stretch")
-            with overlay.container(key="overlay"):
-                st.html('<div class="scan-title">MODEL ATTENTION <b>Grad-CAM</b></div>')
-                st.image(result["overlay"], width="stretch")
-            st.caption("Grad-CAM highlights regions that influenced the model score.")
-            with st.container(key="scores"):
-                summary, bars = st.columns(2, gap="medium")
-                with summary:
-                    st.html(f'<div class="score"><small>RESNET-50 · TOP SCORE</small>'
-                            f'<strong>{prediction["confidence"]:.1%}</strong></div>')
-                    st.subheader(prediction["predicted_label"], anchor=False)
-                    st.write("Model uncertainty · " + result["risk_level"].title())
-                with bars:
-                    for label, score in sorted(prediction["probabilities"].items(), key=lambda pair: -pair[1]):
-                        st.progress(float(score), text=f"{label} · {score:.2%}")
-                    st.caption(f"Top two separated by {prediction['margin'] * 100:.1f} percentage points")
-            st.caption("Scores describe model output. They do not estimate a patient’s cancer risk.")
-            if result.get("clinical_reasoning"):
-                st.subheader("Reference background")
-                st.caption("Background on the top class only. These sources cannot confirm the classification.")
-                st.info(result["clinical_reasoning"])
-                mode = reasoning_mode(result)
-                st.caption(result["verification_notes"] + " · " + mode)
-                show_sources(result["retrieved_evidence"])
+EXAMPLES = ["LUNG1-137  /  Slice 1", "LUNG1-137  /  Slice 2",
+            "LUNG1-004  /  Slice 1", "LUNG1-004  /  Slice 2",
+            "LUNG1-004  /  Slice 3", "LUNG1-004  /  Slice 4"]
 
-            with st.expander("Agent trace"):
-                for step in result["agent_trace"]:
-                    st.write(f"**{step['agent'].replace('_', ' ').title()}** · {step['status']}")
-                    if step.get("reason"):
-                        st.caption(step["reason"])
-            pdf, report = st.columns(2)
-            pdf.download_button("Download PDF", result["pdf"],
-                               "lung-ct-review.pdf", "application/pdf", on_click="ignore")
-            report.download_button("Download report", result["final_report"], "report.txt",
-                               on_click="ignore")
+
+def clear_review():
+    st.session_state.pop("slice_result", None)
+
+
+def analyze(example=None, dicom=b""):
+    with workflow_lock():
+        state = slice_pipeline.invoke({"example": example, "dicom": dicom, "agent_trace": []})
+        if state.get("prediction"):
+            state["pdf"] = make_slice_pdf(state)
+        return state
+
+
+def image_tag(data, title):
+    encoded = base64.b64encode(data).decode("ascii")
+    return f'<img alt="{title}" src="data:image/png;base64,{encoded}">'
+
+
+def demo_reference(result, index):
+    # Display only after prediction. The reference never enters the graph.
+    with np.load(ASSETS / "examples.npz", allow_pickle=False) as archive:
+        target = archive["reference"][index].astype("uint8")
+    canvas = cv2.cvtColor(result["image"], cv2.COLOR_GRAY2RGB)
+    contours, _ = cv2.findContours(target, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    cv2.drawContours(canvas, contours, -1, (70, 248, 144), 1, cv2.LINE_AA)
+    left, right = st.columns([1, 2])
+    left.image(png(canvas), width="stretch")
+    right.markdown("**Expert annotation · LUNG1**")
+    if target.any():
+        right.write("Green shows the expert’s primary tumor contour.")
+        for label, key in [("Mask marker", "marker"), ("Grad-CAM peak", "peak")]:
+            point = result["prediction"][key]
+            status = "Absent" if point is None else ("Inside" if target[point] else "Outside")
+            right.write(f"{label} · {status}")
+    else:
+        right.write("The expert primary tumor annotation was empty on this slice.")
+    right.caption("This reference was withheld from prediction. The public CT slices and contours "
+                  "were windowed or resized to 320 × 320 for this noncommercial demonstration.")
+    st.caption("Aerts HJWL, Wee L, Rios Velazquez E, Leijenaar RTH, Parmar C, Grossmann P, "
+               "Carvalho S, Bussink J, Monshouwer R, Haibe-Kains B, Rietveld D, Hoebers F, "
+               "Rietbergen MM, Leemans CR, Dekker A, Quackenbush J, Gillies RJ, Lambin P (2014). "
+               "[Data From NSCLC-Radiomics, version 4](https://doi.org/10.7937/K9/TCIA.2015.PF0M9REI). "
+               "The Cancer Imaging Archive · [CC BY-NC 3.0](https://creativecommons.org/licenses/by-nc/3.0/).")
+
+
+def show_review(result):
+    p = result["prediction"]
+    label = "Flagged for review" if p["flagged"] else "Below cutoff"
+    status = "Check disagreement" if result["needs_escalation"] else "Stable across shifts"
+    marker = "Present" if p["marker"] is not None else "Absent"
+    st.html(f"""
+    <section class="v5-summary">
+      <div><small>SLICE DECISION</small><strong>{label}</strong></div>
+      <div><small>MODEL SCORE</small><strong>{p['score']:.3f} <em>/ 1</em></strong></div>
+      <div><small>CUTOFF</small><strong>{p['cutoff']:.2f}</strong></div>
+      <div><small>FIVE VIEWS</small><strong>{p['low']:.3f} – {p['high']:.3f}</strong></div>
+    </section>""")
+    if result["needs_escalation"]:
+        st.warning(result["escalation_reason"])
+    views = result["views"]
+    title, controls = st.columns([1, 1], vertical_alignment="center")
+    title.subheader("Slice localization", anchor=False)
+    mode = controls.segmented_control("Overlay", ["Combined", "Grad-CAM", "Mask"],
+                                      default="Combined", label_visibility="collapsed",
+                                      width="stretch", key="layers") or "Combined"
+    st.html(f"""
+    <div class="v5-pair">
+      <figure><figcaption>01　 INPUT CT <span>Axial</span></figcaption>
+        {image_tag(views['Original'], 'Original CT')}</figure>
+      <figure><figcaption>02　 LOCALIZATION <span>{mode}</span></figcaption>
+        {image_tag(views[mode], mode)}</figure>
+    </div>
+    <div class="v5-legend"><span><i class="hot"></i>Shift-averaged Grad-CAM</span>
+      <span><i class="rim"></i>Predicted outline</span><span><i class="dot"></i>Mask marker</span></div>""")
+    if p["marker"] is None:
+        st.caption("No predicted region reached the mask cutoff. No marker is shown.")
+    if p["peak"] is None:
+        st.caption("Grad-CAM found no positive activation on this slice.")
+    st.write(result["interpretation"])
+    with st.expander("How to read the prediction"):
+        st.write(f"{status} · Mask marker {marker.lower()} · Mask cutoff {p['mask_cutoff']:.2f}")
+        st.write("The original slice determines the score. Four small shifts test whether the "
+                 "decision changes. Warm colors show average positive evidence across the five views.")
+        st.write("The separate segmentation model output supplies the cyan outline. The yellow dot "
+                 "marks the deepest interior point of its largest region. Neither overlay confirms a tumor.")
+        st.caption("V5 · ResNet18 + ResNet34 · LUNG1 and NSCLC Radiogenomics. "
+                   "The selected internal test slices scored 86.0% accuracy. "
+                   "On 31 external RIDER patients the slice accuracy was 75.8%.")
+    if result.get("example") is not None:
+        with st.expander("Compare with expert annotation"):
+            demo_reference(result, result["example"])
+    st.subheader("Reference evidence", anchor=False)
+    show_explanation(result)
+    with st.expander("Agent trace"):
+        for step in result["agent_trace"]:
+            st.markdown(f"**{step['agent'].replace('_',' ').title()}** · {step['status']}")
+            if step.get("reason") or step.get("mode"):
+                st.caption(step.get("reason") or step["mode"])
+    for col, (title, data, filename, mime) in zip(st.columns(3), [
+        ("Download PDF", result["pdf"], "V5-review.pdf", "application/pdf"),
+        ("Combined overlay", views["Combined"], "V5-overlay.png", "image/png"),
+        ("Text report", result["final_report"], "V5-review.txt", "text/plain")
+    ]):
+        col.download_button(title, data, filename, mime, width="stretch", on_click="ignore")
+
+
+with scan:
+    st.caption("Research only · One slice cannot establish a diagnosis. A specialist must review the full scan.")
+    source, entry = st.columns([2, 3], vertical_alignment="top")
+    mode = source.segmented_control("Image source", ["Examples", "Upload DICOM"],
+                                    default="Examples", on_change=clear_review, width="stretch")
+    demo = mode != "Upload DICOM"
+    if demo:
+        index = entry.selectbox("Held-out CT slice", range(len(EXAMPLES)), format_func=EXAMPLES.__getitem__,
+                                on_change=clear_review)
+        start = "slice_result" not in st.session_state
+    else:
+        upload = entry.file_uploader("De-identified axial CT · Single frame", type=["dcm", "dicom"],
+                                     on_change=clear_review)
+        source.caption("Remove identifiers and burned-in labels. V5 requires CT values from DICOM.")
+        start = source.button("Analyze slice", type="primary", disabled=upload is None, width="stretch")
+    if start:
+        clear_review()
+        try:
+            with st.spinner("Running V5, checking the overlays and verifying sources…"):
+                st.session_state.slice_result = analyze(index) if demo else analyze(dicom=upload.getvalue())
+        except (OSError, RuntimeError, ValueError) as exc:
+            st.error("V5 analysis could not finish. Check the saved checkpoint and local reference files.")
+            st.caption(type(exc).__name__)
+    if "slice_result" in st.session_state:
+        result = st.session_state.slice_result
+        if result.get("prediction"):
+            show_review(result)
+        else:
+            st.error(result["error"])

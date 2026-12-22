@@ -1,13 +1,13 @@
 """V5 review graph. The shared RAG steps receive a general screening topic."""
 from io import BytesIO
+from typing import TypedDict
 
 import numpy as np
 from PIL import Image
-from langgraph.graph import END, StateGraph
 
 from src import locator_v5 as v5
 from src.agents.agent_0_state import DiagnosticState
-from src.agents.supervisor_graph import add_reference_steps, route_after_preprocessing
+from src.agents.global_supervisor import build_supervised_graph
 from src.rag.presentation import source_name
 
 
@@ -15,7 +15,19 @@ EXPORT_WARNING = ("Experimental PNG/JPG input. V5 cannot verify the CT window or
                   "values. Scores, Grad-CAM and outlines may be unreliable. Prefer DICOM.")
 
 
+class SliceInput(TypedDict, total=False):
+    example: int
+    dicom: bytes
+    export_bytes: bytes
+
+
 class SliceState(DiagnosticState, total=False):
+    last_worker: str
+    next_worker: str
+    failure: str
+    attempts: dict[str, int]
+    decisions: list[dict]
+    audit_report: bool
     dicom: bytes
     export_bytes: bytes
     is_export: bool
@@ -126,18 +138,7 @@ def report(state):
 
 
 def build_slice_graph():
-    graph = StateGraph(SliceState)
-    graph.add_node("preprocessing", preprocess)
-    graph.add_node("classifier", classify)
-    graph.add_node("uncertainty_gate", check_consistency)
-    graph.add_node("report", report)
-    graph.set_entry_point("preprocessing")
-    graph.add_conditional_edges("preprocessing", route_after_preprocessing, {"classifier":"classifier", END:END})
-    graph.add_edge("classifier", "uncertainty_gate")
-    graph.add_edge("uncertainty_gate", "retrieval")
-    add_reference_steps(graph, "report")
-    graph.add_edge("report", END)
-    return graph.compile()
+    return build_supervised_graph(SliceState, SliceInput, preprocess, classify, check_consistency, report)
 
 
 slice_pipeline = build_slice_graph()

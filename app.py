@@ -30,6 +30,22 @@ from src.rag.presentation import show_explanation
 st.set_page_config(page_title="Lung CT review", layout="wide")
 from src.rag.models import install
 
+def configure_groq():
+    # Streamlit exports root secrets as environment variables. Also support
+    # a named [groq] section. Never display the secret mapping or put it in state.
+    try:
+        nested = st.secrets.get("groq", {})
+        key = st.secrets.get("GROQ_API_KEY") or nested.get("GROQ_API_KEY") or nested.get("api_key")
+        model = st.secrets.get("RAG_MODEL") or nested.get("RAG_MODEL") or nested.get("model")
+    except FileNotFoundError:
+        key = model = None
+    key = str(key or os.getenv("GROQ_API_KEY", "")).strip()
+    if key:
+        os.environ["GROQ_API_KEY"] = key
+        os.environ["RAG_MODEL"] = str(model or os.getenv("RAG_MODEL") or "openai/gpt-oss-20b").strip()
+
+
+configure_groq()
 assets = Path(__file__).with_name("frontend")
 icon = base64.b64encode((assets / "lungs.svg").read_bytes()).decode()
 
@@ -87,6 +103,10 @@ with library:
         st.session_state.reference_answer = answer
     if "reference_answer" in st.session_state:
         answer = st.session_state.reference_answer
+        with st.expander("Reference workflow"):
+            for step in answer["agent_trace"]:
+                mode = step.get("mode") or step.get("reason") or ""
+                st.write(f"**{step['agent'].title()}** · {step['status']} {mode}")
         if answer["retrieved_evidence"]:
             show_explanation(answer)
         elif answer["agent_trace"][0]["status"] == "INDEX_ERROR":

@@ -38,6 +38,7 @@ def supervisor_agent(state: DiagnosticState):
         allowed = ["retrieve_again", "withhold"]
 
     mode = "local fallback"
+    issue = "Groq key missing" if not os.getenv("GROQ_API_KEY") else "Groq model missing"
     action = allowed[0]
     if os.getenv("GROQ_API_KEY") and os.getenv("RAG_MODEL"):
         try:
@@ -45,12 +46,18 @@ def supervisor_agent(state: DiagnosticState):
             if proposed in allowed:
                 action = proposed
                 mode = "Groq"
-        except Exception:
-            # Never include provider errors, credentials or case data in reports.
-            mode = "local fallback"
+                issue = ""
+            else:
+                issue = "Action outside allowed choices"
+        except Exception as exc:
+            # Use fixed descriptions only. Provider messages can contain credentials.
+            issue = {400: "Bad request or unsupported model", 401: "Groq authentication failed",
+                     403: "Groq access denied", 404: "Groq model unavailable",
+                     429: "Groq rate limit"}.get(getattr(exc, "status_code", None),
+                                                "Groq connection or response error")
     return {
         "action": action,
         "retry": action == "quote" and stage == "verification failed",
         "agent_trace": [{"agent": "supervisor", "status": mode,
-                         "reason": f"{stage} → {action}"}],
+                         "reason": f"{stage} → {action}" + (f" · {issue}" if issue else "")}],
     }

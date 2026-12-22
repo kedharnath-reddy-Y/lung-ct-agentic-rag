@@ -28,3 +28,11 @@ kaggle.json
 /tests/
 /knowledge_base/.cache/
 .streamlit/secrets.toml
+
+# Local CT data, downloaded runs and project records
+/Data/
+/Experiments/
+/Documents/
+/knowledge_base/ct_patterns.npy
+/*.ipynb
+/*.zip

@@ -11,8 +11,14 @@ from src.agents.supervisor_graph import add_reference_steps, route_after_preproc
 from src.rag.presentation import source_name
 
 
+EXPORT_WARNING = ("Experimental PNG/JPG input. V5 cannot verify the CT window or original intensity "
+                  "values. Scores, Grad-CAM and outlines may be unreliable. Prefer DICOM.")
+
+
 class SliceState(DiagnosticState, total=False):
     dicom: bytes
+    export_bytes: bytes
+    is_export: bool
     example: int
     image: np.ndarray
     views: dict
@@ -24,11 +30,15 @@ def trace(agent, status, reason):
 
 
 def preprocess(state):
+    exported = state.get("export_bytes") is not None and state.get("example") is None
     try:
         if state.get("example") is not None:
             with np.load(v5.ASSETS / "examples.npz", allow_pickle=False) as data:
                 image = data["images"][state["example"]]
             note = "Held-out LUNG1 slice verified against the V5 manifest."
+        elif exported:
+            image = v5.read_export(state["export_bytes"])
+            note = "PNG/JPG converted to grayscale and resized. CT orientation and window unverified."
         else:
             image = v5.read_dicom(state["dicom"])
             note = "Single axial CT converted to Hounsfield units and windowed for V5."
@@ -39,9 +49,12 @@ def preprocess(state):
         message = ("Demo images unavailable." if state.get("example") is not None else
                    "Use a de-identified single-frame axial CT DICOM with orientation and rescale tags. "
                    "Localizers, blank images and unsupported compression cannot be processed.")
-        return dict(is_valid_image=False, error=message, dicom=b"",
+        if exported:
+            message = ("Use a single nonblank 8-bit PNG or JPEG without transparency, "
+                       "64–4096 pixels per side. For raw CT values use DICOM.")
+        return dict(is_valid_image=False, error=message, dicom=b"", export_bytes=b"",
                     agent_trace=trace("preprocessing", "Rejected", message))
-    return dict(is_valid_image=True, image=image, dicom=b"",
+    return dict(is_valid_image=True, image=image, dicom=b"", export_bytes=b"", is_export=exported,
                 agent_trace=trace("preprocessing", "Ready", note))
 
 
@@ -73,7 +86,7 @@ def classify(state):
 
 def check_consistency(state):
     p = state["prediction"]
-    reasons = []
+    reasons = [EXPORT_WARNING] if state.get("is_export") else []
     if p["low"] < p["cutoff"] <= p["high"]:
         reasons.append("A small image shift changed the decision.")
     if p["flagged"] != bool(p["mask_pixels"]):

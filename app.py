@@ -29,6 +29,7 @@ from src.rag.presentation import show_explanation
 
 st.set_page_config(page_title="Lung CT review", layout="wide")
 from src.rag.models import install
+from src.rag.search import build_index
 
 def configure_groq():
     # Streamlit exports root secrets as environment variables. Also support
@@ -70,11 +71,10 @@ def workflow_lock():
 
 @st.cache_resource(show_spinner="Preparing reference models…")
 def prepare_references():
-    try:
+    # Streamlit caches successful calls. Let a failed download retry on the next search.
+    with workflow_lock():
         install()
-        return True
-    except OSError:
-        return False
+        build_index.cache_clear()
 
 
 scan, library = st.tabs([":material/radiology: Image review", ":material/menu_book: References"])
@@ -97,7 +97,9 @@ with library:
     if submitted:
         st.session_state.pop("reference_answer", None)
     if submitted and query.strip():
-        if not prepare_references():
+        try:
+            prepare_references()
+        except OSError:
             st.warning("Some reference models are unavailable. Search may use keyword matching and direct quotes.")
         answer = reference_pipeline.invoke({"topic": query.strip(), "agent_trace": []})
         st.session_state.reference_answer = answer

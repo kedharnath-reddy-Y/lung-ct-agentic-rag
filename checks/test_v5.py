@@ -51,6 +51,23 @@ class V5Review(unittest.TestCase):
                 if fmt == "PNG":
                     self.assertAlmostEqual(result["prediction"]["score"], .9519487, places=4)
 
+    def test_missing_support_model_keeps_only_verified_quote(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from src.agents.agent_5_reasoning import reasoning_agent
+        from src.agents.agent_6_verifier import verifier_agent
+
+        quote = "A sufficiently long quoted sentence from the retrieved passage."
+        answer = {"summary": "Unverified claim", "quote": quote, "citation": 1}
+        state = {"retrieved_evidence": [{"text": quote}]}
+        with TemporaryDirectory() as folder, patch("src.agents.agent_5_reasoning.CACHE", Path(folder)):
+            with patch("src.agents.agent_5_reasoning.cached_answer", return_value=answer):
+                state.update(reasoning_agent(state))
+        self.assertEqual(state["explanation"]["summary"], "")
+        self.assertTrue(verifier_agent(state)["verification_result"])
+        state["explanation"]["quote"] = "An invented quote that must be rejected."
+        self.assertFalse(verifier_agent(state)["verification_result"])
+
     def test_bad_exports_stop(self):
         stream = BytesIO()
         Image.new("L", (320, 320)).save(stream, format="PNG")

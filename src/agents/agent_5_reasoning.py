@@ -6,6 +6,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from src.agents.agent_0_state import DiagnosticState
+from src.rag.models import CACHE
 
 
 SUMMARIES = Path(__file__).resolve().parents[2] / "knowledge_base" / "summaries.json"
@@ -76,6 +77,10 @@ def reasoning_agent(state: DiagnosticState) -> dict:
             explanation = cached_answer(evidence[0])
             if explanation:
                 mode = "Saved plain-language summary"
+        if explanation and explanation.get("summary") and not (CACHE / "verify/model_quantized.onnx").exists():
+            # Keep only the selected quotation. The verifier still checks it against the cited passage.
+            explanation = dict(explanation, summary="")
+            mode += " · quote only (support model unavailable)"
         if not explanation:
             explanation = {"summary": "", "citation": 1, "quote": excerpt(evidence[0]["text"])}
 

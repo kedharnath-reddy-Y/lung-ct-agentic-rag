@@ -7,6 +7,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pydicom
+from PIL import Image, ImageOps
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -114,6 +115,20 @@ def load_locator():
         model.load_state_dict(saved["model_state_dict"], strict=True, assign=True)
         config = saved["config"]
     return model.eval().requires_grad_(False), config
+
+
+def read_export(data):
+    """Use displayed intensities directly. Windowing a second time would distort them."""
+    with Image.open(BytesIO(data), formats=("PNG", "JPEG")) as im:
+        if (not all(64 <= n <= 4096 for n in im.size) or getattr(im, "n_frames", 1) != 1
+                or im.mode not in ("L", "LA", "RGB", "RGBA", "P")):
+            raise ValueError("Expected one 8-bit CT export")
+        im = ImageOps.exif_transpose(im)
+        if "A" in im.getbands() or "transparency" in im.info:
+            if im.convert("RGBA").getchannel("A").getextrema()[0] < 255:
+                raise ValueError("Transparent pixels")
+        image = np.asarray(im.convert("L"))
+    return cv2.resize(image, (SIZE, SIZE), interpolation=cv2.INTER_AREA)
 
 
 def read_dicom(data):

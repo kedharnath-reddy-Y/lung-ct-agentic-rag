@@ -1,4 +1,6 @@
 """Run from the project root with python -m unittest discover -s checks."""
+from io import BytesIO
+from PIL import Image
 import os
 import unittest
 from unittest.mock import patch
@@ -28,6 +30,34 @@ class V5Review(unittest.TestCase):
         self.assertTrue(reference[mask_point(results["mask"][0])])
         self.assertIsNone(mask_point(results["mask"][1]))
         self.assertEqual(results["shifted"].shape, (6,320,320))
+
+    def test_export_workflow(self):
+        with np.load(ASSETS / "examples.npz") as data:
+            image = Image.fromarray(data["images"][0])
+        for fmt in ("PNG", "JPEG"):
+            with self.subTest(fmt=fmt):
+                stream = BytesIO()
+                image.convert("RGB").save(stream, format=fmt, quality=95)
+                result = slice_pipeline.invoke({"export_bytes": stream.getvalue(), "agent_trace": []})
+                self.assertEqual(result["export_bytes"], b"")
+                self.assertTrue(result["needs_escalation"])
+                self.assertIn("Experimental PNG/JPG", result["final_report"])
+                self.assertTrue(result["verification_result"])
+                self.assertTrue(make_slice_pdf(result).startswith(b"%PDF"))
+                self.assertIsNotNone(result["prediction"]["marker"])
+                self.assertIsNotNone(result["prediction"]["peak"])
+                for view in ("Grad-CAM", "Mask", "Combined"):
+                    self.assertNotEqual(result["views"][view], result["views"]["Original"])
+                if fmt == "PNG":
+                    self.assertAlmostEqual(result["prediction"]["score"], .9519487, places=4)
+
+    def test_bad_exports_stop(self):
+        stream = BytesIO()
+        Image.new("L", (320, 320)).save(stream, format="PNG")
+        for raw in (b"", b"invalid", stream.getvalue()):
+            result = slice_pipeline.invoke({"export_bytes": raw, "agent_trace": []})
+            self.assertFalse(result["is_valid_image"])
+            self.assertNotIn("prediction", result)
 
     def test_invalid_input_stops_before_classification(self):
         result = slice_pipeline.invoke({"dicom": b"invalid", "agent_trace": []})

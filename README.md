@@ -13,14 +13,21 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8515
 ```
 
-Open http://127.0.0.1:8515. Keep the two checkpoint files and the six public examples together in `outputs/v5`. The app checks both checkpoint hashes before inference.
+Open http://127.0.0.1:8515. Keep the two checkpoint files and the six public examples together in `src/models/v5`. The app checks both checkpoint hashes before inference.
+
+## Project layout
+
+- `app.py` starts Streamlit. The visual assets live in `src/frontend`.
+- `src/models/v5` contains both checkpoint files and the example slices. `src/locator_v5.py` runs inference and Grad-CAM.
+- `src/agents` runs the LangGraph workflows. `src/rag/knowledge_base` contains the reference passages and saved summaries.
+- `src/tests` contains the checks. Local experiments, demonstration files and documents live separately under `Experiments`, `Data` and `Documents` when available.
 
 ## Try the demo
 
 - LUNG1-137 slice 1 shows a flagged case with both localization points inside its expert outline. Slice 2 has an empty reference and a below-cutoff score.
 - LUNG1-004 slice 1 shows a case where Grad-CAM peaks outside the expert contour. Slice 2 illustrates a missed annotation.
 - Upload one de-identified single-frame axial MONOCHROME2 CT DICOM with orientation, slope and intercept. Remove embedded identifying text first. DICOM is preferred. Experimental 8-bit PNG and JPG/JPEG uploads should show a full axial slice without overlays. Image type and original CT intensities cannot be verified for exports. Their predictions and localization can be unreliable.
-- Test with `python -m unittest discover -s checks` in the environment. The six public examples are from [NSCLC-Radiomics](https://doi.org/10.7937/K9/TCIA.2015.PF0M9REI). Training also used [NSCLC Radiogenomics](https://doi.org/10.7937/K9/TCIA.2017.7hs46erv).
+- Test with `python -m unittest discover -s src/tests -p test_v5.py` in the environment. The six public examples are from [NSCLC-Radiomics](https://doi.org/10.7937/K9/TCIA.2015.PF0M9REI). Training also used [NSCLC Radiogenomics](https://doi.org/10.7937/K9/TCIA.2017.7hs46erv).
 
 ## Reading the results
 

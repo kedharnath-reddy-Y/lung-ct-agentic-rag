@@ -6,13 +6,13 @@ __pycache__/
 .vscode/
 .ipynb_checkpoints/
 *.pth
+!/src/models/v5/resnet18.pth
+!/src/models/v5/resnet34.pth
 *.pt
 *.env
 .env.*
 !.env.example
-major project/Data/
 outputs/
-outputs_phase2/
 papers/
 *.pdf
 *.pptx
@@ -21,18 +21,16 @@ papers/
 Claude-*.md
 kaggle.json
 
-# Local experiments and test files
-/lung_cancer_classification_colab_v*.ipynb
-/major project/*.ipynb
-/major project/requirements.txt
-/tests/
-/knowledge_base/.cache/
+# Streamlit credentials
 .streamlit/secrets.toml
 
 # Local CT data, downloaded runs and project records
 /Data/
 /Experiments/
 /Documents/
-/knowledge_base/ct_patterns.npy
 /*.ipynb
 /*.zip
+/src/rag/knowledge_base/.cache/
+/src/rag/knowledge_base/ct_patterns.npy
+/src/tests/test_agentic_workflow.py
+/src/tests/test_rag.py

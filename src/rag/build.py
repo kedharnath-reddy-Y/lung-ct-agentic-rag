@@ -6,7 +6,7 @@ from pathlib import Path
 import requests
 from bs4 import BeautifulSoup
 
-CORPUS = Path(__file__).resolve().parents[2] / "knowledge_base" / "nci.json"
+CORPUS = Path(__file__).resolve().parent / "knowledge_base" / "nci.json"
 GUIDELINE = "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/lung-cancer-screening"
 PAGES = {
     "https://www.cancer.gov/types/lung/hp/non-small-cell-lung-treatment-pdq":

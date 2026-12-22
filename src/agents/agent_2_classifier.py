@@ -45,7 +45,7 @@ def classifier_agent(state: DiagnosticState) -> dict:
       1. Load image and run inference through ModelService
       2. Get 4-class probabilities, confidence, entropy, margin
       3. Generate Grad-CAM heatmap for the predicted class
-      4. Save heatmap to outputs_phase2/gradcam/
+      4. Save heatmap to the legacy reports folder
 
     Returns:
         Updated state fields: prediction, grad_cam_path, agent_trace

@@ -19,7 +19,7 @@ grad-cam>=1.5.0
 numpy>=1.24.0
 
 # Agents, retrieval and evidence checks
-langgraph>=0.2.0
+langgraph>=1.0,<2
 langchain>=0.3.0
 langchain-core>=0.3.0
 langchain-openai

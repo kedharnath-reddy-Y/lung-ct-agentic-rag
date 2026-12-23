@@ -20,7 +20,7 @@ if __name__ == "__main__" and get_script_run_ctx(suppress_warning=True) is None:
     sys.exit(cli.main())
 
 from src.agents.supervisor_graph import reference_pipeline
-from src.agents.slice_workflow import EXPORT_WARNING, slice_pipeline, png
+from src.agents.slice_workflow import EXPORT_WARNING, build_slice_graph, png
 from src.locator_v5 import ASSETS
 
 from src.report_pdf import make_slice_pdf
@@ -122,13 +122,26 @@ EXAMPLES = ["LUNG1-137  /  Slice 1", "LUNG1-137  /  Slice 2",
             "LUNG1-004  /  Slice 3", "LUNG1-004  /  Slice 4"]
 
 
+@st.cache_resource(show_spinner=False)
+def supervised_pipeline():
+    workflow = build_slice_graph()
+    edges = {(edge.source, edge.target) for edge in workflow.get_graph().edges}
+    workers = ("preprocessing", "classifier", "uncertainty_gate", "retrieval",
+               "reasoning", "verifier", "report")
+    if not all((name, "supervisor") in edges and ("supervisor", name) in edges
+               for name in workers):
+        raise RuntimeError("The V5 global supervisor graph is incomplete.")
+    print("V5 global supervisor loaded. Verified all seven worker routes.", flush=True)
+    return workflow
+
+
 def clear_review():
     st.session_state.pop("slice_result", None)
 
 
 def analyze(example=None, **upload):
     with workflow_lock():
-        state = slice_pipeline.invoke({"example": example, **upload, "agent_trace": []})
+        state = supervised_pipeline().invoke({"example": example, **upload})
         if state.get("prediction"):
             state["pdf"] = make_slice_pdf(state)
         return state
@@ -219,6 +232,8 @@ def show_review(result):
     st.subheader("Reference evidence", anchor=False)
     show_explanation(result)
     with st.expander("Agent trace"):
+        st.caption(f"Global supervisor · {len(result['attempts'])} agents · "
+                   f"{sum(n - 1 for n in result['attempts'].values())} repeated steps")
         for step in result["agent_trace"]:
             st.markdown(f"**{step['agent'].replace('_',' ').title()}** · {step['status']}")
             if step.get("reason") or step.get("mode"):
@@ -232,6 +247,9 @@ def show_review(result):
 
 
 with scan:
+    # After a hot reload, discard a result produced by the previous graph.
+    if "slice_result" in st.session_state and "decisions" not in st.session_state.slice_result:
+        clear_review()
     st.caption("Research only · One slice cannot establish a diagnosis. A specialist must review the full scan.")
     source, entry = st.columns([2, 3], vertical_alignment="top")
     mode = source.segmented_control("Image source", ["Examples", "Upload CT"],

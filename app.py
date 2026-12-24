@@ -101,7 +101,7 @@ def show_result(result):
         figures.append(f'<figure><figcaption>{title}</figcaption>'
                        f'<img alt="{title}" src="data:image/png;base64,{data}"></figure>')
     st.html('<div class="scan-pair">' + ''.join(figures) + '</div>')
-    st.caption("Brighter colors show what influenced the top score. They cannot identify a tumor boundary."
+    st.caption("Grad-CAM highlights what influenced the score, sometimes including image borders. It cannot outline a tumor."
                if p["has_heat"] else "No positive Grad-CAM signal. Both panels show the original image.")
 
     left, right = st.columns(2, gap="large")
@@ -175,4 +175,4 @@ else:
     with st.expander("About the four classes"):
         st.write("Adenocarcinoma · Large cell carcinoma · Normal · Squamous cell carcinoma")
         st.write("ResNet50 matched 247 of 288 Kaggle test images (85.76%). The split was by image. "
-                 "Performance on new patients is unknown.")
+                 "Performance on new patients is unknown. Changing the image borders affected 41 of 288 predictions.")

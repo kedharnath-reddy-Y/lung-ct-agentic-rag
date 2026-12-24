@@ -34,6 +34,8 @@ The [Kaggle Chest CT-Scan Images](https://www.kaggle.com/datasets/mohamedhanyyy/
 
 The baseline reached 99.39% training accuracy and 80.00% validation accuracy. Its test recall was 96/120 for adenocarcinoma, 48/51 for large cell, 26/27 for normal and 77/90 for squamous cell. The gap and repeated comparisons on the same **image-level** split limit generalization. Patient overlap is unknown. This is not an independent clinical evaluation.
 
+A sensitivity check blacked out the outer 22 pixels on each edge of the 224 × 224 model input. This changed 41 of 288 predictions and reduced correct labels from 247 to 233. The model is sensitive to framing. This check alone cannot distinguish shortcuts from loss of relevant anatomy.
+
 [Evaluation summary](src/models/kaggle/summary.json) · [Per-class results](src/models/kaggle/classification_report.csv) · [Training configuration](src/models/kaggle/model_config.json)
 
 The [model service](src/model_service.py) verifies the checkpoint hash, loads the epoch 10 head and class order, and reproduces the Colab 224 × 224 RGB resize, normalization and temperature scaling. The 24 appearance templates are averaged clusters of coarse 20 × 20 patterns from the 492 retained training images. They do not vote on the class.

@@ -1,22 +1,5 @@
-import re
-
-import numpy as np
-
 from src.agents.agent_0_state import ReviewState
-from src.rag.models import CACHE, run
-
-
-def supported(quote, summary):
-    if not (CACHE / "verify/model_quantized.onnx").exists():
-        return False
-    try:
-        logits, _ = run("verify", [(quote, summary)])
-    except Exception:
-        # An unavailable local model must never approve a paraphrase.
-        return False
-    weights = np.exp(logits[0] - logits.max())
-    # DeBERTa labels: contradiction, entailment, neutral.
-    return bool(weights[1] / weights.sum() >= 0.80)
+from src.rag.class_reference import supports, context_facts
 
 
 def verifier_agent(state: ReviewState) -> dict:
@@ -34,44 +17,29 @@ def verifier_agent(state: ReviewState) -> dict:
         valid = " ".join(quote.split()) in " ".join(evidence[citation - 1]["text"].split())
 
     notes = "No supporting passage." if not evidence else "Citation or quote mismatch."
-    if valid and state.get("classification"):
-        from src.rag.class_reference import supports, context_facts
+    if valid:
         valid = citation == 1 and supports(state, evidence[0], quote, summary)
         if state.get("route"):
             from src.agents.agent_5_reasoning import explain_scores
             valid = valid and answer.get("score_note") == explain_scores(state)
         notes = "Class, score or source mismatch."
-    elif valid and summary:
-        valid = supported(quote, summary)
-        notes = "Summary failed the support check."
     facts = []
     if valid:
         notes = "Source wording matched."
         if summary:
-            notes += " Saved summary matched." if state.get("classification") else " Automated support check passed."
+            notes += " Saved summary matched."
         title = "What the label means" if state.get("prediction") else "Short answer"
-        if state.get("classification") and state["prediction"]["predicted_class"] == "normal":
+        if state["prediction"]["predicted_class"] == "normal":
             title = "Why a normal result has limits"
         if state.get("route") == "screening_context":
             title = "Why screening has limits"
-        if (state.get("prediction") or {}).get("model") == "V5":
-            title = ("Why screening can raise a false alarm" if state["prediction"]["flagged"]
-                     else "Why screening can miss cancer")
         facts.append({"title": title,
                       "text": summary or quote, "citation": citation, "quote": quote})
-        if state.get("classification"):
-            facts.extend(context_facts(state, evidence))
-            if state.get("route") != "screening_context" and not any(
-                evidence[f["citation"] - 1].get("kind") == "guideline" for f in facts
-            ):
-                notes = "Only educational background is available. No matching guideline was verified."
-        elif state.get("prediction") and len(evidence) > 1:
-            sentence = next((s for s in re.split(r"(?<=\.)\s+", evidence[1]["text"])
-                             if "checked under the microscope for signs of cancer" in s
-                             and "needle" in s and "tissue" in s), None)
-            if sentence:
-                facts.append({"title": "How a needle biopsy checks for cancer",
-                              "text": sentence, "citation": 2, "quote": sentence})
+        facts.extend(context_facts(state, evidence))
+        if state.get("route") != "screening_context" and not any(
+            evidence[f["citation"] - 1].get("kind") == "guideline" for f in facts
+        ):
+            notes = "Only educational background is available. No matching guideline was verified."
 
     reasoning = "\n".join(f"{f['title']} [{f['citation']}] — {f['text']}" for f in facts)
     return {

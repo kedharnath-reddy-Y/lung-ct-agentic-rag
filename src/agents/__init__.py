@@ -1,1 +1,1 @@
-# Agent modules for the diagnostic pipeline
+"""Seven workers and a LangGraph supervisor."""

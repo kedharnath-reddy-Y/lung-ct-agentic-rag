@@ -6,8 +6,6 @@ __pycache__/
 .vscode/
 .ipynb_checkpoints/
 *.pth
-!/src/models/v5/resnet18.pth
-!/src/models/v5/resnet34.pth
 *.pt
 *.env
 .env.*
@@ -29,9 +27,11 @@ kaggle.json
 /Experiments/
 /Documents/
 /*.ipynb
+!/Kaggle_ResNet50_Colab.ipynb
 /*.zip
 /src/rag/knowledge_base/.cache/
 /src/rag/knowledge_base/ct_patterns.npy
-/src/tests/test_agentic_workflow.py
-/src/tests/test_rag.py
 !/src/models/kaggle/best_resnet50.pth
+
+# Local progress log links to personal folders and experiment archives
+/CHECKLIST.md

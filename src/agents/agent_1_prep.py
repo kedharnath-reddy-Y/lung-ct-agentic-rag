@@ -1,17 +1,10 @@
-"""Screen uploads against the appearance of the project's chest CT images."""
-
-from functools import lru_cache
-from pathlib import Path
+"""Check a single upload before it reaches the model."""
+from io import BytesIO
 
 import numpy as np
 from PIL import Image
 
-from src.agents.agent_0_state import DiagnosticState
-from src.config import DATA_DIR
-from src.rag.build import CORPUS
-
-FORMATS = {".png", ".jpg", ".jpeg", ".bmp", ".tiff"}
-MIN_SIMILARITY = 0.48
+from src.config import MODEL_DIR
 
 
 def image_pattern(image):
@@ -22,67 +15,68 @@ def image_pattern(image):
     return pixels / max(np.linalg.norm(pixels), 1e-6)
 
 
-@lru_cache(maxsize=1)
-def training_patterns():
-    # Cloud deployments use the same normalized 20 x 20 patterns.
-    bundled = CORPUS.with_name("ct_patterns.npy")
-    if not (DATA_DIR / "train").exists() and bundled.exists():
-        return np.load(bundled, allow_pickle=False)
-    patterns = []
-    for path in (DATA_DIR / "train").glob("*/*"):
-        if path.suffix.lower() in FORMATS:
-            with Image.open(path) as image:
-                patterns.append(image_pattern(image))
-    if not patterns:
-        raise FileNotFoundError("Missing CT training images")
-    return np.stack(patterns)
+class InputError(ValueError):
+    """Only these messages may be shown to the user."""
 
 
-def reject(reason):
-    return {
-        "is_valid_image": False,
-        "preprocessing_notes": reason,
-        "agent_trace": [{"agent": "preprocessing", "status": "FAILED", "reason": reason}],
-    }
+def has_toolbar(gray):
+    # Look for text inside a flat toolbar. Plain borders alone are common on CT exports.
+    height = len(gray)
+    for edge in (gray, gray[::-1]):
+        band = edge[:height // 5]
+        flat = np.mean(band == band[:, :1], axis=1) > .88
+        if flat.sum() < max(5, height // 30):
+            continue
+        color = np.median(band[flat, 0])
+        # Check inside the bar, excluding the boundary with the scan.
+        last = np.flatnonzero(flat)[-1]
+        ink = np.mean(np.abs(band[:last].astype(float) - color) > 40, axis=1)
+        if color >= 5 and np.sum((ink > .005) & (ink < .4)) >= 3:
+            return True
+    return False
 
 
-def preprocessing_agent(state: DiagnosticState) -> dict:
-    path = Path(state["image_path"])
-    if not path.is_file():
-        return reject("File not found.")
-    if path.suffix.lower() not in FORMATS:
-        return reject("Unsupported image format.")
+def decode(data, dicom):
+    if not data or len(data) > 8 * 1024 * 1024:
+        raise InputError("Choose a nonempty file up to 8 MB.")
+    if dicom:
+        from src.ct_input import read_axial
+        gray = read_axial(data)
+        rgb = np.repeat(gray[:, :, None], 3, axis=2)
+    else:
+        with Image.open(BytesIO(data), formats=["PNG", "JPEG"]) as image:
+            if image.width * image.height > 4_000_000 or min(image.size) < 96:
+                raise InputError("Use a CT export at least 96 pixels on each side and up to 4 megapixels.")
+            if image.mode not in ("RGB", "L", "RGBA", "P") or getattr(image, "n_frames", 1) != 1:
+                raise InputError("Use a single 8-bit PNG or JPEG slice.")
+            if image.mode == "RGBA" or "transparency" in image.info:
+                if image.convert("RGBA").getchannel("A").getextrema()[0] != 255:
+                    raise InputError("Use a CT export without transparent pixels.")
+            rgb = np.array(image.convert("RGB"))
+            gray = np.array(image.convert("L"))
+        if has_toolbar(gray) or np.mean(np.ptp(rgb, axis=2) > 20) > .02:
+            raise InputError("Possible screenshot or color overlay. Upload the original grayscale chest CT slice.")
+    if gray.std() < 5:
+        raise InputError("The image is blank or too low in contrast.")
+    # This similarity check is a coarse filter, including for DICOM without a body tag.
+    patterns = np.load(MODEL_DIR / "train_patterns.npy", allow_pickle=False)
+    similarity = (patterns @ image_pattern(Image.fromarray(gray))).max()
+    if similarity < .32 or not .8 <= gray.shape[1] / gray.shape[0] <= 3:
+        raise InputError("This image does not resemble the supported chest CT examples. Check the scan and view.")
+    return rgb
 
+
+def preprocess(state):
     try:
-        with Image.open(path) as image:
-            if image.width * image.height > 4_000_000:
-                return reject("Use a slice with at most four million pixels.")
-            if min(image.size) < 32:
-                return reject("Image too small. Upload a larger chest CT slice.")
-            sample = np.asarray(image.convert("RGB").resize((96, 96)))
-            pattern = image_pattern(image)
-    except (OSError, ValueError, Image.DecompressionBombError):
-        return reject("Could not read the image. Upload a valid chest CT slice.")
-
-    # Allow small colored annotations, but reject photos and flat graphics.
-    colored = np.mean(np.ptp(sample, axis=2) > 20)
-    # Second differences measure fine detail even on smooth gradients.
-    detail = np.diff(sample[:, :, 0].astype(float), n=2, axis=0)
-    texture = np.mean(np.abs(detail) > 12)
-    invalid = "This image does not resemble a chest CT. Upload a single axial chest CT slice."
-    if colored > 0.02 or texture < 0.04:
-        return reject(invalid)
-
-    try:
-        similarity = float(np.max(training_patterns() @ pattern))
-    except (OSError, Image.DecompressionBombError):
-        return reject("CT validation unavailable. Check the reference images in Data/Kaggle/Images/train.")
-    if similarity < MIN_SIMILARITY:
-        return reject(invalid)
-
-    return {
-        "is_valid_image": True,
-        "preprocessing_notes": "Passed chest CT appearance checks.",
-        "agent_trace": [{"agent": "preprocessing", "status": "PASSED",
-                         "similarity": round(similarity, 3)}],
-    }
+        image = decode(state["upload"], state["dicom_input"])
+    except Exception as exc:
+        message = ("Use a de-identified, uncompressed, single-frame axial chest CT DICOM."
+                   if state["dicom_input"] else "Use a clear chest CT slice in PNG or JPEG format.")
+        if isinstance(exc, InputError):
+            message = str(exc)
+        if isinstance(exc, FileNotFoundError):
+            message = "The image validation files are unavailable. Please try again later."
+        return dict(upload=b"", is_valid_image=False, error=message,
+                    agent_trace=[dict(agent="preprocessing", status="Rejected")])
+    return dict(classification=True, upload=b"", is_valid_image=True, image=image,
+                agent_trace=[dict(agent="preprocessing", status="Ready")])

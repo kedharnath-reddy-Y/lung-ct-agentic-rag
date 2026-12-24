@@ -9,7 +9,9 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from src.agents.classification import build_graph, decode, service
+from src.agents.classification import build_graph
+from src.agents.agent_1_prep import decode
+from src.agents.agent_2_classifier import service
 from src.agents.agent_4_retrieval import retrieval_agent
 from src.agents.agent_5_reasoning import reasoning_agent
 from src.agents.agent_6_verifier import verifier_agent

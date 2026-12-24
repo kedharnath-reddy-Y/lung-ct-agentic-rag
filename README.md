@@ -1,8 +1,8 @@
 # Spectrum · Four-class lung CT classification
 
-[Open the Streamlit app](https://lung-ct-agentic-rag.streamlit.app/)
+[Open the Streamlit app](https://lung-ct-agentic-rag.streamlit.app/) · [View the Kaggle notebook](Kaggle_ResNet50_Colab.ipynb) · [Review the evidence audit](RAG_AUDIT.md)
 
-Upload a single de-identified chest CT image. The app compares **adenocarcinoma**, **large cell carcinoma**, **normal** and **squamous cell carcinoma**. The dark interface shows four scores, the input beside Grad-CAM, a one-line workflow status and linked National Cancer Institute (NCI) explanations. Download a PDF, text report or Grad-CAM image.
+Upload a single de-identified chest CT image. The app compares **adenocarcinoma**, **large cell carcinoma**, **normal** and **squamous cell carcinoma**. The dark interface shows four scores, the input beside Grad-CAM, expandable workflow details and linked evidence when appropriate. Download a PDF, text report or Grad-CAM image.
 
 This is a student research demo. A score compares four training labels. It cannot establish a diagnosis, and a normal label on one slice cannot rule out cancer. Grad-CAM shows which pixels influenced a score. It cannot establish a tumor boundary.
 
@@ -17,12 +17,14 @@ python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8515
 
 Open http://127.0.0.1:8515. No training, Kaggle login, API key or model download is needed after cloning the repository and installing dependencies.
 
-- Prefer a de-identified PNG or JPEG axial chest CT export, up to 4 megapixels and 8 MB. A coarse check against training image patterns rejects some unrelated inputs. It cannot authenticate CT images.
-- Single-frame axial CT DICOM conversion is experimental. It requires orientation and rescale tags and uses a fixed window. The Kaggle accuracy does not apply to DICOM scans.
-- The app reads optional local PNG examples from `Data/Kaggle/Classification examples/`. Filenames supply the example labels only after inference. No Kaggle test images are included in Git.
+- Prefer a de-identified PNG or JPEG axial chest CT export, up to 4 megapixels and 8 MB. Use at least 96 pixels per side. The app checks for toolbar text, color overlays and similarity to training examples. These checks can miss screenshots and non-chest images or reject valid scans.
+- Single-frame axial CT DICOM conversion is experimental. It requires orientation and rescale tags, rejects conflicting body-region tags and uses a fixed window. The Kaggle accuracy does not apply to DICOM scans.
+- The app reads optional local PNG examples from `Data/Kaggle/Classification examples/`. Filenames supply the example labels only after inference. The dataset folders are local. The notebook includes example figures from the original run.
 - Use public or de-identified data only. The Streamlit server processes uploads in memory. The workflow does not write uploads or reports to disk.
 
 ## Checkpoint selection
+
+Open the [Kaggle ResNet50 notebook](Kaggle_ResNet50_Colab.ipynb) to view the original figures and metrics. Run the first two code cells on CPU to load the verified checkpoint and define `predict()`. The third cell accepts an optional image path. Leave `TRAIN_FROM_SCRATCH = False` for the demo.
 
 The [Kaggle Chest CT-Scan Images](https://www.kaggle.com/datasets/mohamedhanyyy/chest-ctscan-images) Colab runs used the dataset folders and a duplicate audit. The three checkpoints were replayed on the same 288 retained test images.
 
@@ -42,24 +44,60 @@ The [model service](src/model_service.py) verifies the checkpoint hash, loads th
 
 ## Seven agents and a supervisor
 
-[The LangGraph supervisor](src/agents/global_supervisor.py) gets control after each worker. It checks scores and images, limits retries, and withholds unsupported evidence. The active [classification workflow](src/agents/classification.py) uses these steps.
+The [LangGraph supervisor](src/agents/global_supervisor.py) starts each review with a fresh [state](src/agents/agent_0_state.py). Each worker returns to the supervisor. The arrows below show which worker the supervisor calls next. Expand **Agent workflow** in Streamlit to see the actual run.
 
-1. Check the uploaded image and remove metadata from rendered views.
-2. Score all four labels with ResNet50 and compute Grad-CAM for the top label.
-3. Flag uncertainty using score, entropy and the gap between the two leading classes.
-4. Rank NCI patient passages with TF-IDF and match the predicted class and source page.
-5. Retrieve a saved plain-language explanation keyed to the passage, or use a direct excerpt.
-6. Check the class, citation, source wording and saved summary. This checks reference consistency, not the prediction.
-7. Assemble a downloadable report with the same scores and evidence.
+```mermaid
+flowchart TD
+    S[LangGraph supervisor] --> A[1. Validate image]
+    A -->|Unsupported| X[Stop with an error]
+    A --> B[2. ResNet50 and Grad-CAM]
+    B --> C[3. Check uncertainty]
+    C -->|Clear lead| D[4. Retrieve class background]
+    C -->|Uncertain| U[4. Retrieve screening limits only]
+    C -->|Below 50 percent| H[7. Report without selecting a class]
+    D --> E[5. Explain scores and evidence]
+    U --> E
+    E --> F[6. Check wording and sources]
+    F -->|Rejected summary| Q[Try an exact quote once]
+    Q --> F
+    F -->|Verified or evidence withheld| H
+    H --> I[Audit text report]
+    I -->|Complete| J[Streamlit results and downloads]
+    I -->|Incomplete| K[Retry report once or stop]
+```
 
-The reference library uses the NCI pages on [non-small cell lung cancer](https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq) and [screening limitations](https://www.cancer.gov/types/lung/patient/lung-screening-pdq). Retrieval happens after classification. Cancer labels include general context on how tissue is examined, when the matching NCI passage is available. The normal label gets screening limitations. If the evidence check fails, the app keeps the scores and withholds the explanation. Scan evidence stays local to the app server. Optional Groq routing uses LangChain and receives only fixed workflow metadata and whether evidence is available. Set `GROQ_API_KEY` and `RAG_MODEL` in Streamlit secrets or a private local environment if desired. Without them the supervisor follows local rules. There is no live LLM generation from patient data.
+### Uncertainty results
 
-The older V5 localization experiment remains available for regression checks. The app does not load its models.
+The existing rule requires a top score of at least 65%, a lead of at least 15 percentage points and entropy below 1.0 for class-specific background. Below 50% the supervisor skips class interpretation. Other uncertain results receive general screening information. These rules measure model uncertainty, not patient risk.
+
+| Route | Validation images | Validation errors | Test images | Test errors |
+|---|---:|---:|---:|---:|
+| Class background | 49 | 6 | 207 | 7 |
+| Screening limits | 10 | 2 | 44 | 18 |
+| No class selected | 6 | 5 | 37 | 16 |
+
+[Counts for presentation](src/models/kaggle/uncertainty.csv) compare the underlying highest score to the dataset label even on withheld results. The existing thresholds flagged 7 of 13 validation errors while flagging 16 of 65 images. The lowest group had 5 errors in 6 images. This supports caution but the group is small. Thresholds were kept fixed. On the test split 34 of 41 errors received warnings. The overall accuracy remains 247/288.
+
+### Evidence and recovery
+
+The [curated library](RAG_AUDIT.md) contains 15 NCI educational passages and two NICE recommendations. [Retrieval](src/rag/class_reference.py) ranks passages with TF-IDF, filters by topic and falls back to a direct lookup. The class determines which guideline is eligible.
+
+- The three cancer labels use [NCI definitions](https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq) and [NICE NG122 §1.2.11](https://www.nice.org.uk/guidance/ng122/chapter/Diagnosis-and-staging) on sample quality if clinicians take tissue.
+- Normal describes similarity to the training examples. [NCI screening limits](https://www.cancer.gov/types/lung/patient/lung-screening-pdq) and [NICE NG12 §1.15.1](https://www.nice.org.uk/guidance/ng12) explain missed findings and review of clinical test results. Neither supplies an all-clear.
+- Uncertain scores receive screening context only. When the model abstains, it skips medical references.
+
+Run `python -m src.rag.build` to check the reviewed records offline. Source dates refer to the NCI update or NICE recommendation year. The review date records this project’s source check. Each entry has a fingerprint in `reviewed.json`. After checking a changed source, use `fingerprint(doc)` in `src/rag/build.py` to update just that entry. Changed records are withheld until reviewed.
+
+The reasoning worker compares the two highest scores locally. The verifier checks the score explanation, source sentence, topic and approved paraphrases. This covers a fixed set of claims. It cannot validate a diagnosis or arbitrary generated medical claims. Unverified explanations are withheld. A PDF failure leaves the text report and Grad-CAM available.
+
+Optional Groq routing through LangChain receives workflow metadata and evidence availability only. Use private environment variables or Streamlit secrets for `GROQ_API_KEY` and `RAG_MODEL`. Without Groq the supervisor uses local rules. No scan, label or score goes to the LLM.
 
 ## Verify
 
 ```sh
 python -m unittest discover -s src/tests -v
 ```
+
+Streamlit Cloud runs `app.py` from `codex/streamlit-preview`. Keep this branch synchronized with `main` when publishing a release.
 
 The full Colab replay requires the original baseline ZIP under `Experiments/Classification/ResNet50 Baseline/Results/` and Kaggle test images under `Data/Kaggle/Images/test/`. Local-only tests skip when their inputs are absent.

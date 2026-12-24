@@ -47,10 +47,3 @@ class State(ReviewState, Upload, total=False):
     attempts: dict[str, int]
     decisions: list[dict]
     failure: str
-
-
-class DiagnosticState(ReviewState, total=False):
-    """Legacy file-based workflow only."""
-    image_path: str
-    preprocessing_notes: str
-    grad_cam_path: str

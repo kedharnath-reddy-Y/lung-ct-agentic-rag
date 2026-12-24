@@ -6,6 +6,7 @@ from unittest.mock import patch
 import numpy as np
 
 from src.agents import classification as flow
+from src.agents.agent_2_classifier import png
 from src.agents import global_supervisor as supervisor
 from src.config import CLASS_DISPLAY_NAMES
 
@@ -16,8 +17,8 @@ class FourClassSupervisorTests(unittest.TestCase):
         self.choose = self.enterContext(patch("src.agents.supervisor.choose_action"))
         self.choose.return_value = "summarize"
         self.image = np.zeros((64, 64, 3), dtype=np.uint8)
-        png = flow.png(self.image)
-        self.views = {"Original": png, "Grad-CAM": png}
+        image_bytes = png(self.image)
+        self.views = {"Original": image_bytes, "Grad-CAM": image_bytes}
         self.prediction = dict(model="ResNet50", predicted_class="normal", predicted_label="Normal",
                                probabilities=dict.fromkeys(CLASS_DISPLAY_NAMES.values(), 0.0),
                                confidence=1.0, margin=1.0, entropy=0.0, has_heat=False)

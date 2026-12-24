@@ -74,8 +74,7 @@ def run_worker(name, worker):
         failure = ""
         try:
             result = worker(state)
-            if state.get("classification") or "upload" in state:
-                validate_update(name, result, state)
+            validate_update(name, result, state)
         except (TimeoutError, ConnectionError, InterruptedError):
             failure = "temporary failure"
         except Exception:  # Fail closed at the worker boundary without exposing private errors.
@@ -122,8 +121,7 @@ def overlays_intact(state):
     try:
         for name, data in state["views"].items():
             with Image.open(BytesIO(data), formats=["PNG"]) as image:
-                scale = 2 if name in ("Mask", "Combined") else 1
-                if image.size != tuple(scale * n for n in state["image"].shape[:2][::-1]):
+                if image.size != tuple(state["image"].shape[:2][::-1]):
                     return False
                 image.verify()
     except (OSError, ValueError, SyntaxError, TypeError, KeyError):
@@ -137,25 +135,16 @@ def report_complete(state):
         return False
     for field in ("interpretation", "escalation_reason", "clinical_reasoning"):
         value = state.get(field)
-        # V5 leaves the warning empty on a routine slice. Four-class reports always include it.
-        if field == "escalation_reason" and not state.get("classification") and not state.get("needs_escalation"):
-            continue
         if not isinstance(value, str) or not value or value not in text:
             return False
-    if state.get("classification") or state.get("audit_report"):
-        p = state["prediction"]
-        if state.get("classification"):
-            lines = text.splitlines()
-            if not all(f"{name} {score:.2%}" in lines for name, score in p["probabilities"].items()):
-                return False
-        else:
-            from src.agents.slice_workflow import slice_score_line
-            if slice_score_line(p) not in text:
-                return False
-        for fact in state["reference_facts"]:
-            source = state["retrieved_evidence"][fact["citation"] - 1]
-            if source["url"] not in text or fact["text"] not in text:
-                return False
+    lines = text.splitlines()
+    for name, score in state["prediction"]["probabilities"].items():
+        if f"{name} {score:.2%}" not in lines:
+            return False
+    for fact in state["reference_facts"]:
+        source = state["retrieved_evidence"][fact["citation"] - 1]
+        if source["url"] not in text or fact["text"] not in text:
+            return False
     return True
 
 
@@ -180,31 +169,24 @@ def options(state):
             return "input rejected", ["stop"]
         return "input accepted", ["classifier"]
     if last == "classifier":
-        if state.get("classification"):
-            if not valid_classification(state):
-                return "incomplete classification", ["stop"]
-            if not overlays_intact(state):
-                return "invalid overlay", ["stop"]
-            return "scores and images checked", ["uncertainty_gate"]
-        from src.agents.slice_workflow import valid_slice_output
-        if not valid_slice_output(state):
-            return "incomplete prediction", ["stop"]
-        return "prediction complete", ["audit_overlays", "uncertainty_gate"]
+        if not valid_classification(state):
+            return "incomplete classification", ["stop"]
+        if not overlays_intact(state):
+            return "invalid overlay", ["stop"]
+        return "scores and images checked", ["uncertainty_gate"]
     if last == "uncertainty_gate":
         if not isinstance(state.get("needs_escalation"), bool) or not state.get("topic"):
             return "missing consistency check", ["stop"]
-        if state.get("classification"):
-            level = state.get("risk_level")
-            if level not in ("low", "medium", "high", "critical"):
-                return "missing uncertainty level", ["stop"]
-            if state["needs_escalation"] != (level in ("high", "critical")):
-                return "inconsistent warning", ["stop"]
-            if level == "critical":
-                return "no reliable label", ["abstain"]
-            if level == "high":
-                return "inconclusive scores", ["screening_context"]
-            return "class background", ["class_context"]
-        return "consistency checked", ["retrieval"]
+        level = state.get("risk_level")
+        if level not in ("low", "medium", "high", "critical"):
+            return "missing uncertainty level", ["stop"]
+        if state["needs_escalation"] != (level in ("high", "critical")):
+            return "inconsistent warning", ["stop"]
+        if level == "critical":
+            return "no reliable label", ["abstain"]
+        if level == "high":
+            return "inconclusive scores", ["screening_context"]
+        return "class background", ["class_context"]
     if last == "retrieval":
         if state.get("retrieved_evidence"):
             return "passages retrieved", ["summarize", "quote"]
@@ -214,13 +196,11 @@ def options(state):
     if last == "reasoning":
         return "check explanation", ["verifier"]
     if last == "verifier":
-        # Four-class reports always get the full local audit.
-        routes = ["report"] if state.get("classification") else ["audit_report", "report"]
         if state.get("verification_result") is True:
-            return "evidence verified", routes
+            return "evidence verified", ["report"]
         if state.get("action") == "summarize" and counts["reasoning"] < 2:
             return "summary rejected", ["quote", "withhold"]
-        return "no verified explanation", routes
+        return "no verified explanation", ["report"]
     if last == "report" and report_complete(state):
         return "report complete", ["finish"]
     if last == "report" and counts[last] < 2:
@@ -235,16 +215,12 @@ def global_supervisor(state):
     if len(allowed) > 1:
         # Only internal worker names, counts and fixed events. Never serialize state.
         progress = ", ".join(f"{k} x{n}" for k, n in state["attempts"].items())
-        task = "Classification" if state.get("classification") else "V5"
-        metadata = f"{task} workflow: {progress}. Last worker: {last}. Event: {event}"
+        metadata = f"Classification workflow: {progress}. Last worker: {last}. Event: {event}"
         # The optional context paragraph depends on the class. Only signal availability.
         available = int(bool(state.get("retrieved_evidence")))
         action, mode, issue = select_action(metadata, available, allowed)
 
-    if action == "audit_overlays" and not overlays_intact(state):
-        event, action = "invalid overlay", "stop"
     target = {"abstain": "report", "screening_context": "retrieval", "class_context": "retrieval",
-              "audit_overlays": "uncertainty_gate", "audit_report": "report",
               "retry_agent": last, "retrieve_again": "retrieval",
               "summarize": "reasoning", "quote": "reasoning", "withhold": "verifier",
               "stop": END, "finish": END}.get(action, action)
@@ -256,14 +232,9 @@ def global_supervisor(state):
         update.update(action=action, retry=action == "quote" and last == "verifier")
     if action == "stop":
         update["error"] = state.get("error") or f"Unable to complete {last}. Please try again."
-        if "upload" in state:
-            update["upload"] = b""
-        else:
-            update.update(dicom=b"", export_bytes=b"")
+        update["upload"] = b""
         if state.get("prediction"):
             update.update(prediction=None, views={}, final_report="", interpretation="")
-    if not state.get("classification") and action in ("audit_report", "report"):
-        update["audit_report"] = action == "audit_report"
     if target == "report" and state.get("verification_result") is not True:
         update.update(reference_facts=[], explanation={}, verification_result=False,
                       clinical_reasoning="No verified explanation is available for this topic.")

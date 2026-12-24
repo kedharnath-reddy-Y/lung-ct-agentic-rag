@@ -189,7 +189,7 @@ def show_result(result):
 st.caption("Educational use only. This model cannot diagnose or exclude cancer.")
 upload = st.file_uploader("Upload a de-identified chest CT slice", type=["png","jpg","jpeg","dcm","dicom"],
                           on_change=clear_review, label_visibility="collapsed", key="ct_upload")
-st.caption("Upload a de-identified PNG or JPEG. DICOM support is experimental.")
+st.caption("Use an original grayscale CT slice (PNG or JPEG). Avoid screenshots. DICOM support is experimental.")
 examples = sorted((DATA_DIR.parent / "Classification examples").glob("*.png"))
 example = None
 if upload is None and examples:

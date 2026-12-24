@@ -29,32 +29,3 @@ def source_name(doc):
         topic = "Lung cancer screening" if "screening" in doc["url"] else "Types of lung cancer and diagnosis"
         return "National Cancer Institute · " + topic
     return doc["source"]
-
-
-def show_explanation(result):
-    from html import escape
-
-    import streamlit as st
-
-    facts = result.get("reference_facts", [])
-    if not facts:
-        st.info("No verified explanation is available for this topic.")
-        return
-    with st.container(border=True):
-        for fact in facts:
-            st.markdown(f"**{fact['title']}**　[{fact['citation']}]")
-            st.html(f"<p>{escape(fact['text'])}</p>")
-        if (result.get("prediction") or {}).get("model") == "V5":
-            st.caption("General screening information. The source does not assess this image or V5.")
-        elif result.get("prediction"):
-            st.caption("These references explain the label. They cannot confirm what is in this image.")
-    with st.expander("Check the sources and wording"):
-        for fact in facts:
-            number = fact["citation"]
-            doc = result["retrieved_evidence"][number - 1]
-            st.markdown(f"**[{number}] {source_name(doc)}**")
-            st.html(f"<p>“{escape(fact['quote'])}”</p>")
-            st.markdown(f"[Read the original section]({doc['url']})")
-        mode = next((step["mode"] for step in reversed(result["agent_trace"])
-                     if step["agent"] == "reasoning"), "Source excerpt")
-        st.caption(mode + " · " + result["verification_notes"])

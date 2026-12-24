@@ -17,14 +17,9 @@ from dotenv import load_dotenv
 PROJECT_ROOT = Path(__file__).resolve().parent.parent  # majorProject/
 load_dotenv(PROJECT_ROOT / ".env")
 # Keep training data and local experiment outputs separate from the deployed checkpoint.
-EARLY_RUNS = PROJECT_ROOT / "Experiments" / "Classification" / "Early runs"
 MODEL_DIR = PROJECT_ROOT / "src" / "models" / "kaggle"
 MODEL_PATH = MODEL_DIR / "best_resnet50.pth"
 DATA_DIR = PROJECT_ROOT / "Data" / "Kaggle" / "Images"
-OUTPUT_DIR = EARLY_RUNS / "Legacy reports"
-if DATA_DIR.is_dir():
-    for name in ("reports", "gradcam", "logs"):
-        (OUTPUT_DIR / name).mkdir(parents=True, exist_ok=True)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 🏷️ DIAGNOSTIC CLASS LABELS (must match training order)
@@ -50,7 +45,7 @@ CLASS_DISPLAY_NAMES = {
 # ─────────────────────────────────────────────────────────────────────────────
 # 🖼️ IMAGE SETTINGS (must match training config)
 # ─────────────────────────────────────────────────────────────────────────────
-IMAGE_SIZE = 224  # v2 uses 224x224
+IMAGE_SIZE = 224
 
 # ─────────────────────────────────────────────────────────────────────────────
 # ⚖️ UNCERTAINTY THRESHOLDS (for the Uncertainty Gate Agent)
@@ -58,4 +53,3 @@ IMAGE_SIZE = 224  # v2 uses 224x224
 CONFIDENCE_THRESHOLD = 0.65   # Below this → flag as uncertain
 ENTROPY_THRESHOLD    = 1.0    # Above this → too much confusion
 MARGIN_THRESHOLD     = 0.15   # Margin between top-2 classes; below → ambiguous
-

@@ -8,7 +8,6 @@ torchvision>=0.15.0 ; sys_platform != 'linux'
 streamlit>=1.52,<2
 reportlab
 python-dotenv>=1.0.0
-colorama>=0.4.6
 
 # CT processing and classification
 pydicom==3.0.2
@@ -20,9 +19,4 @@ numpy>=1.24.0
 langgraph>=1.0,<2
 langchain-openai
 pydantic>=2.0.0
-beautifulsoup4
-requests
 scikit-learn
-faiss-cpu
-onnxruntime
-tokenizers>=0.22,<0.23

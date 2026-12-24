@@ -1,26 +1,5 @@
-"""
-============================================================================
- UNCERTAINTY GATE AGENT — Confidence & Risk Assessment
-============================================================================
- Agent 3 of 7 in the diagnostic pipeline.
-
- This is the "safety valve" of the system. It decides whether the
- model's prediction is trustworthy enough to proceed, or if the case
- should be escalated to a human radiologist.
-
- Decision logic:
-   - HIGH confidence + good margin → proceed to reasoning
-   - LOW confidence / high entropy / small margin → escalate to doctor
-
- Risk levels:
-   - "low"      → confident and clear prediction
-   - "medium"   → somewhat uncertain, proceed with caution
-   - "high"     → uncertain, needs RAG evidence support
-   - "critical" → very uncertain, MUST escalate to human doctor
-============================================================================
-"""
-
-from src.agents.agent_0_state import DiagnosticState
+"""Estimate uncertainty in the four scores. Risk here refers to model error."""
+from src.agents.agent_0_state import ReviewState
 from src.config import (
     CONFIDENCE_THRESHOLD,
     ENTROPY_THRESHOLD,
@@ -28,32 +7,7 @@ from src.config import (
 )
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# ⚖️ UNCERTAINTY GATE AGENT NODE
-# ─────────────────────────────────────────────────────────────────────────────
-def uncertainty_gate_agent(state: DiagnosticState) -> dict:
-    """
-    Evaluates the classifier's prediction confidence and decides
-    whether to proceed normally or escalate to a human doctor.
-
-    Metrics evaluated:
-      1. Confidence: probability of the top predicted class
-      2. Entropy: Shannon entropy of the probability distribution
-      3. Margin: gap between top-1 and top-2 class probabilities
-
-    Decision matrix:
-      ┌─────────────────┬────────────┬────────────┬──────────────┐
-      │ Confidence       │ Entropy    │ Margin     │ Risk Level   │
-      ├─────────────────┼────────────┼────────────┼──────────────┤
-      │ ≥ 0.85          │ < 0.5      │ ≥ 0.30     │ low          │
-      │ ≥ 0.65          │ < 1.0      │ ≥ 0.15     │ medium       │
-      │ ≥ 0.50          │ any        │ any        │ high         │
-      │ < 0.50          │ ≥ 1.0      │ < 0.15     │ critical     │
-      └─────────────────┴────────────┴────────────┴──────────────┘
-
-    Returns:
-        Updated state fields: needs_escalation, escalation_reason, risk_level, agent_trace
-    """
+def uncertainty_gate_agent(state: ReviewState) -> dict:
     prediction = state.get("prediction")
 
     # ── Handle missing prediction ────────────────────────────────────────
@@ -84,7 +38,7 @@ def uncertainty_gate_agent(state: DiagnosticState) -> dict:
         reasons.append(f"Low confidence: {confidence:.1%} (threshold: {CONFIDENCE_THRESHOLD:.1%})")
 
     # Check entropy
-    if entropy > ENTROPY_THRESHOLD:
+    if entropy >= ENTROPY_THRESHOLD:
         reasons.append(f"High entropy: {entropy:.3f} (threshold: {ENTROPY_THRESHOLD})")
 
     # Check margin between top-2 classes

@@ -47,11 +47,13 @@ class ClassificationTests(unittest.TestCase):
             state.update(reasoning_agent(state))
             checked = verifier_agent(state)
             self.assertTrue(checked["verification_result"], label)
-            expected = 1 if label == "normal" else 2
-            self.assertEqual(len(checked["reference_facts"]), expected)
-            if expected == 2:
-                state["retrieved_evidence"][1]["url"] = "https://example.org/"
-                self.assertEqual(len(verifier_agent(state)["reference_facts"]), 1)
+            self.assertEqual(len(checked["reference_facts"]), 3)
+            guide = state["retrieved_evidence"][2]
+            self.assertIn(label, guide["applies_to"])
+            self.assertEqual(guide["id"], "review" if label == "normal" else "sampling")
+            self.assertIn(guide["plain"], checked["clinical_reasoning"])
+            state["retrieved_evidence"][1]["url"] = "https://example.org/"
+            self.assertEqual(len(verifier_agent(state)["reference_facts"]), 2)
             quote = checked["reference_facts"][0]["quote"]
             self.assertIn(quote, state["retrieved_evidence"][0]["text"])
             state["prediction"]["predicted_class"] = "normal" if label != "normal" else CLASSES[0]
@@ -92,6 +94,9 @@ class ClassificationTests(unittest.TestCase):
             self.assertTrue(result["verification_result"])
             self.assertIn(result["retrieved_evidence"][0]["url"], result["final_report"])
             self.assertNotIn("Cutoff", result["final_report"])
+            guide = result["retrieved_evidence"][-1]
+            self.assertIn(guide["url"], result["final_report"])
+            self.assertIn(guide["plain"], result["final_report"])
             if label == "normal":
                 self.assertIn("cannot rule out", result["final_report"])
             self.assertTrue(make_pdf(result, result["views"]["Original"]).startswith(b"%PDF"))
@@ -128,6 +133,11 @@ class ClassificationTests(unittest.TestCase):
             result = app.session_state["class_result"]
             self.assertEqual(result["prediction"]["predicted_class"], label)
             self.assertEqual(len(app.get("download_button")), 3)
+            self.assertTrue(any("Agent workflow" in item.label for item in app.expander))
+            guide = result["retrieved_evidence"][-1]
+            self.assertTrue(any(guide["plain"] in item.value and guide["url"] in item.value
+                                for item in app.markdown))
+            self.assertTrue(any("LangGraph supervisor" in item.value for item in app.caption))
         app.file_uploader[0].set_value(("bad.png", b"bad", "image/png")).run()
         self.assertTrue(app.error)
         self.assertFalse(app.get("download_button"))
@@ -140,3 +150,59 @@ class ClassificationTests(unittest.TestCase):
         result = self.graph.invoke({"upload": data, "dicom_input": True})
         self.assertIn("Experimental DICOM", result["final_report"])
         self.assertFalse(result["upload"])
+
+    @unittest.skipUnless(EXAMPLES.is_dir(), "Optional local example files")
+    def test_toolbar_blank_and_jpeg(self):
+        from io import BytesIO
+        from PIL import Image, ImageDraw
+        image = Image.open(EXAMPLES / "normal.png").convert("L")
+        screenshot = Image.new("L", (image.width, image.height + 48), 30)
+        screenshot.paste(image, (0, 48))
+        ImageDraw.Draw(screenshot).text((10, 10), "Viewer File Edit Tools", fill=255)
+        for invalid in (screenshot, Image.new("L", image.size, 100)):
+            stream = BytesIO()
+            invalid.save(stream, "PNG")
+            result = self.graph.invoke(dict(upload=stream.getvalue(), dicom_input=False))
+            self.assertEqual(result["attempts"], {"preprocessing": 1})
+        stream = BytesIO()
+        image.save(stream, "JPEG")
+        self.assertEqual(decode(stream.getvalue(), False).shape[:2], (image.height, image.width))
+
+    @unittest.skipUnless(EXAMPLES.is_dir(), "Optional local example files")
+    def test_pdf_failure_keeps_result(self):
+        from streamlit.testing.v1 import AppTest
+        with patch("src.report_pdf.make_pdf", side_effect=RuntimeError("private")):
+            app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=60).run()
+            data = (EXAMPLES / "normal.png").read_bytes()
+            app.file_uploader[0].set_value(("scan.png", data, "image/png")).run()
+            self.assertFalse(app.exception or app.error)
+            self.assertTrue(app.session_state["class_result"]["final_report"])
+            self.assertEqual(len(app.get("download_button")), 2)
+
+    def test_non_chest_dicom_is_rejected(self):
+        from types import SimpleNamespace
+        head = SimpleNamespace(Modality="CT", Rows=512, Columns=512, BodyPartExamined="HEAD")
+        with patch("pydicom.dcmread", return_value=head):
+            with self.assertRaisesRegex(ValueError, "chest CT"):
+                decode(b"example", True)
+
+    @unittest.skipUnless(EXAMPLES.is_dir(), "Optional local example files")
+    def test_uncertain_streamlit_results(self):
+        from streamlit.testing.v1 import AppTest
+        from src.model_service import ModelService
+        data = (EXAMPLES / "normal.png").read_bytes()
+        rgb = decode(data, False)
+        prediction, overlay = service().analyze(rgb)
+        for score, route in [(.55, "screening_context"), (.40, "abstain")]:
+            prediction.update(confidence=score, margin=score-.35, entropy=1.2)
+            prediction["probabilities"].update({"Normal": score, "Adenocarcinoma": .35,
+                                                "Large Cell Carcinoma": .65-score,
+                                                "Squamous Cell Carcinoma": 0.0})
+            with patch.object(ModelService, "analyze", return_value=(prediction, overlay)):
+                app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=60).run()
+                app.file_uploader[0].set_value(("scan.png", data, "image/png")).run()
+                self.assertFalse(app.exception or app.error)
+                result = app.session_state["class_result"]
+                self.assertEqual(result["route"], route)
+                self.assertTrue(app.warning)
+                self.assertTrue(result["pdf"].startswith(b"%PDF"))

@@ -1,97 +1,56 @@
-"""
-============================================================================
- AGENT_0_STATE.PY — Shared State Schema for the LangGraph Pipeline
-============================================================================
- This defines the TypedDict that flows through every agent node.
- Think of it as the "medical chart" that each agent reads and writes to.
-
- Every agent receives the full state and returns ONLY the fields
- it wants to update. LangGraph merges the updates automatically.
-============================================================================
-"""
-
-from typing import TypedDict, Optional
-from typing import Annotated
+"""LangGraph state. Each worker returns only the fields it updates."""
 import operator
+from typing import Annotated, TypedDict
+
+import numpy as np
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 📋 DIAGNOSTIC STATE — the data flowing through the agent graph
-# ─────────────────────────────────────────────────────────────────────────────
-class DiagnosticState(TypedDict):
-    """
-    Shared state passed between all agents in the pipeline.
+class Upload(TypedDict):
+    """The only fields a caller can supply to the four-class graph."""
+    upload: bytes
+    dicom_input: bool
 
-    Fields are grouped by which agent typically writes them:
 
-    [Input]
-        image_path          - Path to the CT scan image file
+class ReviewState(TypedDict, total=False):
+    """Fields become available as the workers finish."""
+    is_valid_image: bool
+    prediction: dict | None
+    needs_escalation: bool
+    escalation_reason: str
+    risk_level: str
 
-    [Preprocessing Agent]
-        is_valid_image      - Whether the image passed quality checks
-        preprocessing_notes - Any issues found during preprocessing
+    topic: str
+    retrieved_evidence: list[dict]
+    explanation: dict | None
+    reference_facts: list[dict]
+    clinical_reasoning: str
+    verification_result: bool
+    verification_notes: str
+    final_report: str
 
-    [Classifier Agent]
-        prediction          - Full prediction dict from ModelService
-        grad_cam_path       - Path to saved Grad-CAM heatmap image
-
-    [Uncertainty Gate Agent]
-        needs_escalation    - True if model confidence is too low
-        escalation_reason   - Why escalation was triggered
-        risk_level          - "low", "medium", "high", "critical"
-
-    [Retrieval Agent (Phase 3 — RAG)]
-        retrieved_evidence  - List of relevant medical text chunks
-
-    [Reasoning Agent]
-        clinical_reasoning  - LLM-generated diagnostic explanation
-
-    [Verifier Agent]
-        verification_result - Whether claims match evidence
-        verification_notes  - Details of any unsupported claims
-
-    [Report Agent]
-        final_report        - Complete clinician-readable report
-
-    [Logging]
-        agent_trace         - Ordered list of agent actions (for debugging)
-        error               - Any error message if pipeline fails
-    """
-
-    # ── Input ────────────────────────────────────────────────────────────
-    image_path: str
-
-    # ── Preprocessing Agent ──────────────────────────────────────────────
-    is_valid_image: Optional[bool]
-    preprocessing_notes: Optional[str]
-
-    # ── Classifier Agent ─────────────────────────────────────────────────
-    prediction: Optional[dict]
-    grad_cam_path: Optional[str]
-
-    # ── Uncertainty Gate Agent ───────────────────────────────────────────
-    needs_escalation: Optional[bool]
-    escalation_reason: Optional[str]
-    risk_level: Optional[str]
-
-    # ── Retrieval Agent (RAG — Phase 3) ──────────────────────────────────
+    # LangGraph appends trace entries instead of replacing earlier steps.
+    agent_trace: Annotated[list[dict], operator.add]
     action: str
     retry: bool
-    topic: Optional[str]
-    retrieved_evidence: Optional[list]
+    error: str
 
-    # ── Reasoning Agent ──────────────────────────────────────────────────
-    explanation: Optional[dict]
-    reference_facts: list[dict]
-    clinical_reasoning: Optional[str]
 
-    # ── Verifier Agent ───────────────────────────────────────────────────
-    verification_result: Optional[bool]
-    verification_notes: Optional[str]
+class State(ReviewState, Upload, total=False):
+    """Four-class workflow, kept in memory for one upload."""
+    classification: bool
+    route: str
+    image: np.ndarray
+    views: dict[str, bytes]
+    interpretation: str
+    last_worker: str
+    next_worker: str
+    attempts: dict[str, int]
+    decisions: list[dict]
+    failure: str
 
-    # ── Report Agent ─────────────────────────────────────────────────────
-    final_report: Optional[str]
 
-    # ── Logging ──────────────────────────────────────────────────────────
-    agent_trace: Annotated[list, operator.add]  # Auto-appends across agents
-    error: Optional[str]
+class DiagnosticState(ReviewState, total=False):
+    """Legacy file-based workflow only."""
+    image_path: str
+    preprocessing_notes: str
+    grad_cam_path: str

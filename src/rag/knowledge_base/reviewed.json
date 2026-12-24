@@ -1,0 +1,19 @@
+{
+  "nsclc": "01407fe7110e0d82af4a3ea56184eaa7a4bba7a54793f336799c7b941bf63990",
+  "diagnosis": "74b7efced3205c1aac3f26ee85fe45b10f1dca1f3a155ba216725b7da358c58b",
+  "assessment": "a5aeb92e330fcb08ebd0c09ec86e110f306f077a783354e6ec0dcb74ab6bfc1a",
+  "pathology": "2b04b95cdf939993dfa8e29d37d4d3fc441f05de036db386287beba020b2371d",
+  "miss": "a7854bc7747abb1a92f94bb9c3662a17293cc5a52816f29d994c214e3dcf5f63",
+  "alarm": "c880ad2ef056ef39e08387c3096be2c2559d29f27d95bae82d12b5492d8709ce",
+  "lung-cancer": "198a267b510a6de12396860b23bde343ce236ff8157e8c21badfef1d35ad8c3f",
+  "cancer-types": "d86b7efef19ab4e9cf33e0a275de7cdc8f538ec652f74ebdf4ddca1dadb150da",
+  "squamous.cell.carcinoma": "f443ead71b3e8f9c273a088e1c65ef28b370c20c96cfde8a5bd41e8e874250c0",
+  "large.cell.carcinoma": "e0022fc95ca38ecac9daf28c92ee1e3ed6a5d9f678cbba88b49adef0ed879503",
+  "adenocarcinoma": "546392bb87315877d9af9fdca7bf9d38a88b7d1caf06bd316f93354cde2d92c7",
+  "ct-series": "fda58c202f04d492c5a751871028cc40a96d29dfcd02f4946d3f4e242755e1b8",
+  "sample": "071448bbd62a636526b17d3c49ad326ab2d0449bae4713a4982ffc6fba4af933",
+  "biopsy": "7cfa1627d61da2750eb66b3cad25dc2e807eb3c6817e060d523a95af22ee42ef",
+  "markers": "dae2cc820b3884438df6fc6323eedfd56d5565e917a3ab905f289b34a2fffa9f",
+  "sampling": "1b0702c66f7dd1e70b46d76e18726d2a70d7be64322fd5c8ece3eb0b349ad6c7",
+  "review": "3514d990530dc334a9ce90525c7c7a572ef17d9179a5595d9dd7d8389a628573"
+}

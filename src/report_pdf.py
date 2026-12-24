@@ -29,7 +29,7 @@ def make_pdf(result, image_bytes):
     line("Inconclusive result" if result["needs_escalation"] else "Model output", 24, INK, True)
     line(escape(interpret_result(result)))
     if result["needs_escalation"]:
-        line("Expert review required. The model is uncertain about this image.", 11, "#9A480B", True)
+        line(escape(result["escalation_reason"]), 11, "#9A480B", True)
 
     pictures = [Image(source, width=237, height=165, kind="proportional")
                 for source in (BytesIO(image_bytes), BytesIO(result["views"]["Grad-CAM"]) if "views" in result else result["grad_cam_path"])]
@@ -50,8 +50,8 @@ def make_pdf(result, image_bytes):
                                ("ROWBACKGROUNDS", (0, 0), (-1, -1), [colors.HexColor("#EDF5F5"), colors.white]),
                                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold")]))
     story.extend([table, Spacer(1, 12)])
-    line("Understanding the label", 14, INK, True)
-    line("These sources describe the model’s top class. They cannot confirm the image classification.")
+    line("Explanation and evidence", 14, INK, True)
+    line("References give general background and cannot confirm an image classification.")
     line(escape(result.get("clinical_reasoning") or "No reference available.").replace("\n", "<br/>"))
     line(escape(result.get("verification_notes") or ""), 9, TEAL)
     sources = {}

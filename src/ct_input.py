@@ -11,6 +11,9 @@ def read_axial(data):
         or "LOCALIZER" in getattr(ct,"ImageType",[]) or getattr(ct,"BurnedInAnnotation","")=="YES"
         or not (64 <= ct.Rows <= 2048 and 64 <= ct.Columns <= 2048)):
         raise ValueError("Expected one axial CT slice")
+    body = str(getattr(ct, "BodyPartExamined", "")).upper().strip()
+    if body and body not in {"CHEST", "THORAX", "LUNG", "LUNGS"}:
+        raise ValueError("Expected chest CT")
     orientation = np.asarray(ct.ImageOrientationPatient,dtype=float).reshape(2,3)
     if not np.isfinite(orientation).all() or np.max(abs(orientation[:,2])) >= .15:
         raise ValueError("Expected axial orientation")

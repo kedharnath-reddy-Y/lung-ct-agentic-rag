@@ -27,10 +27,7 @@ Every summary and quote will be independently checked."""
         prompt = f"""You supervise a seven-agent workflow. Select exactly one permitted
 action. Return JSON with one key "action". You have operational metadata only.
 {stage}. Evidence available: {bool(matches)}. Allowed actions: {', '.join(allowed)}.
-Use audit_overlays to check image integrity before the mandatory uncertainty_gate,
-or uncertainty_gate directly for a routine run. Use audit_report to cross-check
-the final report and citations locally, or report for standard checks.
-Prefer extra checks after retries or if evidence was withheld.
+The application enforces mandatory checks locally. Choose only from the listed actions.
 Prefer retry_agent for a temporary failure or incomplete report. Stop if retrying is unsafe.
 Prefer retrieve_again for a failed or empty search, summarize for available
 evidence, quote for a failed summary, and withhold if evidence is exhausted.

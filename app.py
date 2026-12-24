@@ -64,35 +64,77 @@ def pipeline():
 
 
 def clear_review():
-    for key in ("class_result", "slice_result", "reference_answer"):
-        st.session_state.pop(key, None)
+    st.session_state.pop("class_result", None)
 
 
 def analyze(data, dicom):
     with workflow_lock():
         result = pipeline().invoke({"upload": data, "dicom_input": dicom})
         if result.get("prediction"):
-            result["pdf"] = make_pdf(result, result["views"]["Original"])
+            try:
+                result["pdf"] = make_pdf(result, result["views"]["Original"])
+            except Exception:
+                # The text report and scores remain usable if rendering fails.
+                result["pdf"] = None
         result.pop("image", None)
         return result
+
+
+def show_workflow(result):
+    names = {"preprocessing": "Image check", "classifier": "Four-class model",
+             "uncertainty_gate": "Uncertainty", "retrieval": "Reference search",
+             "reasoning": "Explanation", "verifier": "Evidence check", "report": "Text report"}
+    routes = {"class_context": "Class background", "screening_context": "Screening limits only",
+              "abstain": "Class explanation skipped"}
+    route = routes.get(result.get("route"), "Review stopped")
+    attempts = result.get("attempts", {})
+    retries = sum(n - 1 for n in attempts.values())
+    if result.get("error"):
+        route = "Review stopped"
+    with st.expander(f"Agent workflow · {route}"):
+        for key, name in names.items():
+            steps = [step for step in result["agent_trace"] if step["agent"] == key]
+            status = "Skipped"
+            if steps:
+                step = steps[-1]
+                status = step.get("mode") or step["status"].replace("_", " ").capitalize()
+                if key == "retrieval" and step.get("matches"):
+                    status = f'{step["matches"]} passages found'
+                if key == "uncertainty_gate" and result.get("route"):
+                    status = route
+                if len(steps) > 1:
+                    status += f" ({len(steps)} attempts)"
+            st.markdown(f"**{name}** · {status}")
+        decisions = result.get("decisions", [])
+        modes = {d["mode"] for d in decisions}
+        routing = "Groq assisted" if "Groq" in modes else "Local rules"
+        if "local fallback" in modes:
+            routing += " · local fallback used"
+        st.caption(f"LangGraph supervisor · {routing} · Retries {retries}")
+        for decision in decisions:
+            if decision["action"] in {"retry_agent", "retrieve_again", "withhold", "quote", "stop"}:
+                st.caption(f'{decision["event"].capitalize()} → {decision["action"].replace("_", " ")}')
 
 
 def show_result(result):
     p = result["prediction"]
     scores = sorted(p["probabilities"].items(), key=lambda item: -item[1])
-    status = "Inconclusive" if result["needs_escalation"] else "Top match"
+    uncertain = result["needs_escalation"]
+    status = "Review needed" if uncertain else "Top match"
+    label = ("No class selected" if result["route"] == "abstain" else
+             "Inconclusive" if uncertain else p["predicted_label"])
     st.html(f"""
     <section class="summary">
-      <div><small>{status}</small><strong>{escape(p['predicted_label'])}</strong></div>
-      <div><small>Model score</small><strong>{p['confidence']:.1%}</strong></div>
+      <div><small>{status}</small><strong>{escape(label)}</strong></div>
+      <div><small>Highest score</small><strong>{p['confidence']:.1%}</strong></div>
     </section>""")
     if result["needs_escalation"]:
         st.warning(result["escalation_reason"])
     if result.get("dicom_input"):
         st.warning("Experimental DICOM conversion. This model was evaluated on exported CT images only.")
-    if p["predicted_class"] == "normal":
+    if not uncertain and p["predicted_class"] == "normal":
         st.info("This slice most closely resembles the Normal examples. One slice cannot rule out cancer.")
-    st.caption("Scores compare these four labels. They do not measure your chance of having cancer.")
+    st.caption(result["interpretation"])
 
     figures = []
     for key, title in [("Original", "Input CT"), ("Grad-CAM", "Grad-CAM · model attention")]:
@@ -103,13 +145,7 @@ def show_result(result):
     st.caption("Grad-CAM highlights what influenced the score, sometimes including image borders. It cannot outline a tumor."
                if p["has_heat"] else "No positive Grad-CAM signal. Both panels show the original image.")
 
-    if result.get("verification_result"):
-        status = "Agents checked the image and scores, then matched the explanation to NCI sources."
-        if any(n > 1 for n in result["attempts"].values()):
-            status = "The supervisor retried a step and verified the explanation against NCI sources."
-    else:
-        status = "The agents scored the image but could not verify a source. The explanation was withheld."
-    st.caption(status)
+    show_workflow(result)
 
     left, right = st.columns(2, gap="large")
     with left:
@@ -122,26 +158,32 @@ def show_result(result):
     with right:
         facts = result.get("reference_facts", [])
         if facts and result.get("verification_result"):
-            st.subheader("Understanding the label", anchor=False)
+            st.subheader("Screening limits" if uncertain else "Understanding the label", anchor=False)
             for fact in facts:
                 source = result["retrieved_evidence"][fact["citation"] - 1]
                 st.markdown(f"**{fact['title']}**  \n{fact['text']} "
-                            f"[↗]({source['url']})")
-            st.caption("RAG retrieves National Cancer Institute passages to explain the label. "
-                       "The references cannot confirm the prediction.")
+                            f"[{source['organization']} {fact['citation']} ↗]({source['url']})")
+            st.caption("These sources give general background. They cannot confirm the model’s result.")
+            if result["route"] == "class_context" and not any(
+                result["retrieved_evidence"][fact["citation"] - 1]["kind"] == "guideline" for fact in facts
+            ):
+                st.info(result["verification_notes"])
             with st.expander("Read the source passages"):
                 for fact in facts:
                     source = result["retrieved_evidence"][fact["citation"] - 1]
                     st.html(f'<blockquote>“{escape(fact["quote"])}”</blockquote>')
-                    st.caption(f'[{source_name(source)}]({source["url"]})')
+                    st.caption(f'[{source_name(source)}]({source["url"]}) · {source["source_date"]}')
         else:
-            st.info("No verified background is available for this label.")
+            st.info(result["clinical_reasoning"])
+    if not result.get("pdf"):
+        st.warning("PDF unavailable. You can still download the text report and Grad-CAM.")
     for col, (title, data, filename, mime) in zip(st.columns(3), [
         ("Download PDF", result["pdf"], "classification.pdf", "application/pdf"),
         ("Save Grad-CAM", result["views"]["Grad-CAM"], "grad-cam.png", "image/png"),
         ("Save text report", result["final_report"], "classification.txt", "text/plain")
     ]):
-        col.download_button(title, data, filename, mime, width="stretch", on_click="ignore")
+        if data:
+            col.download_button(title, data, filename, mime, width="stretch", on_click="ignore")
 
 
 st.caption("Educational use only. This model cannot diagnose or exclude cancer.")
@@ -172,6 +214,7 @@ if upload is not None or example is not None:
             st.caption("Example dataset label · " + examples[example].stem.replace(".", " ").title())
     elif result:
         st.error(result.get("error") or "No result available.")
+        show_workflow(result)
 else:
     with st.expander("About the four classes"):
         st.write("Adenocarcinoma · Large cell carcinoma · Normal · Squamous cell carcinoma")

@@ -1,51 +1,93 @@
-"""Rank NCI patient passages locally and constrain the result to the top class."""
+"""Select relevant passages locally and verify each one against its reviewed record."""
 from functools import lru_cache
-import json
+from copy import deepcopy
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from src.config import CLASSES
-from src.rag.build import CORPUS
+from src.rag.build import CORPUS, GUIDELINES, MANIFEST, documents
+
+
+def version():
+    return tuple(path.stat().st_mtime_ns if path.exists() else 0
+                 for path in (CORPUS, GUIDELINES, MANIFEST))
 
 
 @lru_cache(maxsize=1)
 def index(version):
-    docs = [d for d in json.loads(CORPUS.read_text()) if "/patient/" in d["url"]]
+    docs = documents()
     vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2))
-    matrix = vectorizer.fit_transform([doc["text"] for doc in docs])
+    matrix = vectorizer.fit_transform([d["text"] + " " + d["source"] for d in docs])
     return docs, vectorizer, matrix
 
 
-def matches(label, doc):
-    if label not in CLASSES:
-        return False
-    term = "false-negative" if label == "normal" else label.replace(".", " ") + " is a type of lung cancer"
-    page = "lung-screening-pdq" if label == "normal" else "non-small-cell-lung-treatment-pdq"
-    return (doc["url"].split("#")[0] == "https://www.cancer.gov/types/lung/patient/" + page
-            and term in doc["text"].lower())
+def topic(state):
+    if state.get("route") == "screening_context":
+        return "screening"
+    return state["prediction"]["predicted_class"]
 
 
-def biopsy_source(doc):
-    return (doc["url"].split("#")[0] ==
-            "https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq"
-            and "A biopsy needle" in doc["text"]
-            and "checked under the microscope for signs of cancer" in doc["text"])
+def primary_id(label):
+    return "miss" if label in ("normal", "screening") else label
 
 
 def retrieve(label, retry=False):
-    if label not in CLASSES:
+    if label not in (*CLASSES, "screening"):
         return []
-    docs, vectorizer, matrix = index(CORPUS.stat().st_mtime_ns)
-    term = "false-negative screening test results normal" if label == "normal" else label.replace(".", " ")
-    query = term if retry else term + " lung cancer"
-    scores = (matrix @ vectorizer.transform([query]).T).toarray().ravel()
-    for i in scores.argsort()[::-1]:
-        if scores[i] > 0 and matches(label, docs[i]):
-            evidence = [{**docs[i], "score": float(scores[i])}]
-            if label != "normal":
-                # Provide general context on tissue testing, never a recommendation.
-                context = next((doc for doc in docs if biopsy_source(doc)), None)
-                if context:
-                    evidence.append(context.copy())
-            return evidence
-    return []
+    if label == "screening":
+        query, context = "false-negative false-positive screening", ["alarm"]
+    elif label == "normal":
+        query, context = "false-negative normal screening CT scan pictures", ["ct-series"]
+    else:
+        query = label.replace(".", " ") + " biopsy tissue microscope cancer cells"
+        context = ["biopsy", "sample", "markers"]
+
+    if retry:
+        # Direct lookup works even if the ranking service fails.
+        docs = documents()
+        ranked = docs
+    else:
+        docs, vectorizer, matrix = index(version())
+        scores = (matrix @ vectorizer.transform([query]).T).toarray().ravel()
+        ranked = [docs[i] for i in scores.argsort()[::-1] if scores[i] > 0]
+
+    primary = next((d for d in ranked if d["id"] == primary_id(label)), None)
+    if not primary:
+        return []
+    detail = next((d for d in ranked if d["id"] in context), None)
+    # A high similarity score alone cannot make a clinical recommendation applicable.
+    guide = next((d for d in docs if label in d.get("applies_to", [])), None)
+    return deepcopy([d for d in (primary, detail, guide) if d])
+
+
+def supports(state, doc, quote, summary):
+    label = topic(state)
+    if label not in (*CLASSES, "screening") or doc.get("id") != primary_id(label):
+        return False
+    if doc not in documents():
+        return False
+    expected = doc["text"].split(". ")[0].rstrip(".") + "."
+    return quote == expected and (not summary or summary == doc["plain"])
+
+
+def context_facts(state, evidence):
+    label = topic(state)
+    if label == "screening":
+        titles = {"alarm": "False alarms"}
+    elif label == "normal":
+        titles = {"ct-series": "One image is only part of a scan"}
+    else:
+        titles = {"biopsy": "How tissue is checked", "sample": "How tissue is checked",
+                  "markers": "How doctors tell cancer types apart"}
+    reviewed = documents()
+    seen = set()
+    for number, doc in enumerate(evidence[1:], 2):
+        if doc not in reviewed:
+            continue
+        if doc["kind"] == "guideline" and label in doc["applies_to"]:
+            title = doc["source"]
+        else:
+            title = titles.get(doc["id"])
+        if title and title not in seen:
+            seen.add(title)
+            yield dict(title=title, text=doc["plain"], quote=doc["text"], citation=number)

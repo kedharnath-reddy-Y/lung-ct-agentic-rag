@@ -1,6 +1,6 @@
 import re
 
-from src.agents.agent_0_state import DiagnosticState
+from src.agents.agent_0_state import ReviewState
 from src.config import CLASSES
 from src.rag.search import search
 
@@ -22,7 +22,7 @@ def patient_passages(label):
     return docs
 
 
-def retrieval_agent(state: DiagnosticState) -> dict:
+def retrieval_agent(state: ReviewState) -> dict:
     prediction = state.get("prediction") or {}
     query = state.get("topic") or ""
     screening = query in {"false-positive screening results", "false-negative screening results"}
@@ -34,6 +34,9 @@ def retrieval_agent(state: DiagnosticState) -> dict:
     try:
         if state.get("classification"):
             from src.rag.class_reference import retrieve
+            if state.get("route") == "screening_context":
+                query = "screening limitations"
+                label = "screening"
             evidence = retrieve(label, retry)
         elif screening and (not prediction or is_slice):
             evidence = search(query, patient_phrase=query.split()[0], limit=1)

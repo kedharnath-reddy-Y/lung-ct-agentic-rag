@@ -3,6 +3,15 @@
 
 def interpret_result(state):
     prediction = state["prediction"]
+    if state.get("route") == "abstain":
+        return "No class selected. The scores and heatmap are shown for comparison only."
+    if state.get("verification_result") and (state.get("explanation") or {}).get("score_note"):
+        note = state["explanation"]["score_note"]
+        if state.get("route") == "class_context" and prediction["predicted_class"] == "normal":
+            note += " Normal means this image looks most like the examples labeled Normal. One slice cannot rule out cancer."
+        return note
+    if state.get("route") == "screening_context":
+        return "The model could not clearly distinguish one class. The references explain screening limits only."
     label = prediction["predicted_label"]
     score = prediction["confidence"]
     lead = f'The model gave “{label}” the highest score ({score:.1%}) among four labels.'

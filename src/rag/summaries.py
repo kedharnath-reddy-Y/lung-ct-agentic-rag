@@ -15,7 +15,7 @@ def build():
         if not docs:
             raise ValueError(f"Missing NCI passages for {label}")
         for attempt in range(2):
-            answer = generate(label.replace(".", " "), docs)
+            answer = generate(label.replace(".", " "), docs[:1])
             state["explanation"] = answer
             if verifier_agent(state)["verification_result"]:
                 break

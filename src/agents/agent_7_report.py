@@ -212,6 +212,8 @@ def classification_report(state):
     lines.extend(["", state["clinical_reasoning"]])
     for fact in state.get("reference_facts", []):
         doc = state["retrieved_evidence"][fact["citation"] - 1]
-        lines.extend([fact["quote"], source_name(doc), doc["url"]])
+        lines.extend([f'[{fact["citation"]}] {source_name(doc)}', doc["url"]])
+    if state.get("verification_result"):
+        lines.append(state["verification_notes"])
     return dict(final_report="\n".join(lines), interpretation=interpretation,
                 agent_trace=[{"agent": "report", "status": "Ready"}])

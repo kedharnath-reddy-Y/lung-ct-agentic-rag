@@ -1,18 +1,18 @@
 {
-  "Each type of non-small cell lung cancer has different kinds of cancer cells. The cancer cells of each type grow and spread in different ways. The types of non-small cell lung cancer are named for the kinds of cells found in the cancer and how the cells look under a microscope: Adenocarcinoma is a type of lung cancer that begins in the cells that line the alveoli and make substances such as mucus.": {
-    "summary": "Adenocarcinoma is a type of lung cancer that starts in cells that make mucus.",
-    "quote": "Adenocarcinoma is a type of lung cancer that begins in the cells that line the alveoli and make substances such as mucus."
-  },
-  "Each type of non-small cell lung cancer has different kinds of cancer cells. The cancer cells of each type grow and spread in different ways. The types of non-small cell lung cancer are named for the kinds of cells found in the cancer and how the cells look under a microscope: Large cell carcinoma is a type of lung cancer that may begin in several types of large cells.": {
-    "summary": "Large cell carcinoma is a type of lung cancer that can start in different kinds of large cells.",
-    "quote": "Large cell carcinoma is a type of lung cancer that may begin in several types of large cells."
-  },
-  "Each type of non-small cell lung cancer has different kinds of cancer cells. The cancer cells of each type grow and spread in different ways. The types of non-small cell lung cancer are named for the kinds of cells found in the cancer and how the cells look under a microscope: Squamous cell carcinoma is a type of lung cancer that forms in the thin, flat cells lining the inside of the lungs. This is also called epidermoid carcinoma.": {
-    "summary": "Squamous cell carcinoma starts in the thin, flat cells that line the lungs.",
-    "quote": "Squamous cell carcinoma is a type of lung cancer that forms in the thin, flat cells lining the inside of the lungs."
-  },
   "Screening test results may appear to be normal even though lung cancer is present. A person who receives a false-negative test result (one that shows there is no cancer when there really is) may delay seeking medical care even if there are symptoms.": {
-    "summary": "A screening test can look normal even when lung cancer is present.",
-    "quote": "Screening test results may appear to be normal even though lung cancer is present."
+    "quote": "Screening test results may appear to be normal even though lung cancer is present.",
+    "summary": "Screening can miss lung cancer even when the result looks normal."
+  },
+  "Squamous cell carcinoma is a type of lung cancer that forms in the thin, flat cells lining the inside of the lungs.": {
+    "quote": "Squamous cell carcinoma is a type of lung cancer that forms in the thin, flat cells lining the inside of the lungs.",
+    "summary": "Squamous cell carcinoma starts in the thin, flat cells that line the lungs."
+  },
+  "Large cell carcinoma is a type of lung cancer that may begin in several types of large cells.": {
+    "quote": "Large cell carcinoma is a type of lung cancer that may begin in several types of large cells.",
+    "summary": "Large cell carcinoma is a lung cancer that can start in different kinds of large cells."
+  },
+  "Adenocarcinoma is a type of lung cancer that begins in the cells that line the alveoli and make substances such as mucus.": {
+    "quote": "Adenocarcinoma is a type of lung cancer that begins in the cells that line the alveoli and make substances such as mucus.",
+    "summary": "Adenocarcinoma starts in cells that line the tiny air sacs in the lungs. These cells can make mucus."
   }
 }

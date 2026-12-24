@@ -1,0 +1,7 @@
+split,route,images,correct_top_score,incorrect_top_score
+validation,class_context,49,43,6
+validation,screening_context,10,8,2
+validation,abstain,6,1,5
+test,class_context,207,200,7
+test,screening_context,44,26,18
+test,abstain,37,21,16

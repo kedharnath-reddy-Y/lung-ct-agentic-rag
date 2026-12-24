@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 
 from src import locator_v5 as v5
-from src.agents.agent_0_state import DiagnosticState
+from src.agents.agent_0_state import ReviewState
 from src.agents.global_supervisor import build_supervised_graph
 from src.rag.presentation import source_name
 
@@ -21,7 +21,7 @@ class SliceInput(TypedDict, total=False):
     export_bytes: bytes
 
 
-class SliceState(DiagnosticState, total=False):
+class SliceState(ReviewState, total=False):
     last_worker: str
     next_worker: str
     failure: str
@@ -121,7 +121,7 @@ def report(state):
             "V5 did not flag this slice. A tumor may be missed or visible on other slices.")
     text += " The score cannot establish a diagnosis or identify a cancer type."
     lines = ["Lung CT research / V5", text,
-             f"Slice score {p['score']:.3f}  |  Cutoff {p['cutoff']:.2f}",
+             slice_score_line(p),
              f"Five-view range {p['low']:.3f} to {p['high']:.3f}",
              f"Mask threshold {p['mask_cutoff']:.2f}  |  {p['mask_pixels']} pixels at 320 x 320",
              "Yellow dot marks the interior of the largest predicted region." if p["marker"] is not None
@@ -135,6 +135,16 @@ def report(state):
         lines.append(f"[{fact['citation']}] {source_name(doc)}  {doc['url']}")
     return dict(interpretation=text, final_report="\n".join(lines),
                 agent_trace=trace("report", "Ready", "Slice results and verified background assembled."))
+
+
+def valid_slice_output(state):
+    pred = state.get("prediction") or {}
+    return (all(np.isfinite(pred.get(k, np.nan)) for k in ("score", "low", "high"))
+            and set(state.get("views", {})) == {"Original", "Grad-CAM", "Mask", "Combined"})
+
+
+def slice_score_line(p):
+    return f"Slice score {p['score']:.3f}  |  Cutoff {p['cutoff']:.2f}"
 
 
 def build_slice_graph():

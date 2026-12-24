@@ -1,0 +1,34 @@
+[
+  {
+    "id": "sampling",
+    "kind": "guideline",
+    "organization": "NICE",
+    "source": "NICE NG122 · 1.2.11 · Tissue samples",
+    "source_date": "2019",
+    "reviewed": "2026-12-24",
+    "applies_to": [
+      "adenocarcinoma",
+      "large.cell.carcinoma",
+      "squamous.cell.carcinoma"
+    ],
+    "scope": "When clinicians take a sample during lung cancer investigations",
+    "url": "https://www.nice.org.uk/guidance/ng122/chapter/Diagnosis-and-staging",
+    "text": "When taking samples, ensure they are adequate (without unacceptable risk to the person) to permit pathological diagnosis, including tumour subtyping and assessment of molecular markers.",
+    "plain": "If doctors take a sample, NICE recommends collecting enough safely to identify the cancer type and check for changes in the cells."
+  },
+  {
+    "id": "review",
+    "kind": "guideline",
+    "organization": "NICE",
+    "source": "NICE NG12 · 1.15.1 · Reviewing test results",
+    "source_date": "2015",
+    "reviewed": "2026-12-24",
+    "applies_to": [
+      "normal"
+    ],
+    "scope": "Review of clinical tests ordered for suspected cancer, regardless of the app result",
+    "url": "https://www.nice.org.uk/guidance/ng12",
+    "text": "Ensure that the results of investigations are reviewed and acted upon appropriately",
+    "plain": "When a clinician orders tests for suspected cancer, NICE says the results should be reviewed and followed up as needed."
+  }
+]

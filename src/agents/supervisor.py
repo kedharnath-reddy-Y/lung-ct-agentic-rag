@@ -26,7 +26,7 @@ Every summary and quote will be independently checked."""
     if stage.startswith(("V5 ", "Classification ")):
         prompt = f"""You supervise a seven-agent workflow. Select exactly one permitted
 action. Return JSON with one key "action". You have operational metadata only.
-{stage}. Passage count: {matches}. Allowed actions: {', '.join(allowed)}.
+{stage}. Evidence available: {bool(matches)}. Allowed actions: {', '.join(allowed)}.
 Use audit_overlays to check image integrity before the mandatory uncertainty_gate,
 or uncertainty_gate directly for a routine run. Use audit_report to cross-check
 the final report and citations locally, or report for standard checks.

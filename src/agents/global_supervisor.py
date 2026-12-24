@@ -135,7 +135,9 @@ def global_supervisor(state):
         progress = ", ".join(f"{k} x{n}" for k, n in state["attempts"].items())
         task = "Classification" if state.get("classification") else "V5"
         metadata = f"{task} workflow: {progress}. Last worker: {last}. Event: {event}"
-        action, mode, issue = select_action(metadata, len(state.get("retrieved_evidence") or []), allowed)
+        # The optional context paragraph depends on the class. Only signal availability.
+        available = int(bool(state.get("retrieved_evidence")))
+        action, mode, issue = select_action(metadata, available, allowed)
 
     if (action == "audit_overlays" or (state.get("classification") and action == "uncertainty_gate")) and not overlays_intact(state):
         event, action = "invalid overlay", "stop"

@@ -2,7 +2,7 @@
 
 [Open the Streamlit app](https://lung-ct-agentic-rag.streamlit.app/)
 
-Upload a single de-identified chest CT image. The app compares **adenocarcinoma**, **large cell carcinoma**, **normal** and **squamous cell carcinoma**. It shows the four scores, the input beside Grad-CAM, a plain-language explanation and a linked National Cancer Institute passage. Download a PDF, text report or Grad-CAM image.
+Upload a single de-identified chest CT image. The app compares **adenocarcinoma**, **large cell carcinoma**, **normal** and **squamous cell carcinoma**. The dark interface shows four scores, the input beside Grad-CAM, a one-line workflow status and linked National Cancer Institute (NCI) explanations. Download a PDF, text report or Grad-CAM image.
 
 This is a student research demo. A score compares four training labels. It cannot establish a diagnosis, and a normal label on one slice cannot rule out cancer. Grad-CAM shows which pixels influenced a score. It cannot establish a tumor boundary.
 
@@ -52,14 +52,14 @@ The [model service](src/model_service.py) verifies the checkpoint hash, loads th
 6. Check the class, citation, source wording and saved summary. This checks reference consistency, not the prediction.
 7. Assemble a downloadable report with the same scores and evidence.
 
-The reference library uses the NCI pages on [non-small cell lung cancer](https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq) and [screening limitations](https://www.cancer.gov/types/lung/patient/lung-screening-pdq). Retrieval happens after classification. Scan evidence stays local to the app server. Optional Groq routing uses LangChain and receives only fixed workflow metadata and passage counts. Set `GROQ_API_KEY` and `RAG_MODEL` in Streamlit secrets or a private local environment if desired. Without them the supervisor follows local rules. There is no live LLM generation from patient data.
+The reference library uses the NCI pages on [non-small cell lung cancer](https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq) and [screening limitations](https://www.cancer.gov/types/lung/patient/lung-screening-pdq). Retrieval happens after classification. Cancer labels include general context on how tissue is examined, when the matching NCI passage is available. The normal label gets screening limitations. If the evidence check fails, the app keeps the scores and withholds the explanation. Scan evidence stays local to the app server. Optional Groq routing uses LangChain and receives only fixed workflow metadata and whether evidence is available. Set `GROQ_API_KEY` and `RAG_MODEL` in Streamlit secrets or a private local environment if desired. Without them the supervisor follows local rules. There is no live LLM generation from patient data.
 
 The older V5 localization experiment remains available for regression checks. The app does not load its models.
 
 ## Verify
 
 ```sh
-python -m unittest -v src.tests.test_classification src.tests.test_global_supervisor src.tests.test_v5
+python -m unittest discover -s src/tests -v
 ```
 
 The full Colab replay requires the original baseline ZIP under `Experiments/Classification/ResNet50 Baseline/Results/` and Kaggle test images under `Data/Kaggle/Images/test/`. Local-only tests skip when their inputs are absent.

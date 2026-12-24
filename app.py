@@ -48,7 +48,7 @@ st.html(f"""
 <div class="brand">
   <img alt="" src="data:image/svg+xml;base64,{icon}">
   <div><h1>Lung CT classification</h1>
-  <p>Upload one chest CT slice to compare four image classes.</p></div>
+  <p>Compare one chest CT slice across four classes with ResNet50.</p></div>
 </div>""")
 
 
@@ -83,9 +83,8 @@ def show_result(result):
     status = "Inconclusive" if result["needs_escalation"] else "Top match"
     st.html(f"""
     <section class="summary">
-      <div><small>{status} · model label</small><strong>{escape(p['predicted_label'])}</strong></div>
+      <div><small>{status}</small><strong>{escape(p['predicted_label'])}</strong></div>
       <div><small>Model score</small><strong>{p['confidence']:.1%}</strong></div>
-      <div><small>Next closest</small><strong>{escape(scores[1][0])} · {scores[1][1]:.1%}</strong></div>
     </section>""")
     if result["needs_escalation"]:
         st.warning(result["escalation_reason"])
@@ -104,6 +103,14 @@ def show_result(result):
     st.caption("Grad-CAM highlights what influenced the score, sometimes including image borders. It cannot outline a tumor."
                if p["has_heat"] else "No positive Grad-CAM signal. Both panels show the original image.")
 
+    if result.get("verification_result"):
+        status = "Agents checked the image and scores, then matched the explanation to NCI sources."
+        if any(n > 1 for n in result["attempts"].values()):
+            status = "The supervisor retried a step and verified the explanation against NCI sources."
+    else:
+        status = "The agents scored the image but could not verify a source. The explanation was withheld."
+    st.caption(status)
+
     left, right = st.columns(2, gap="large")
     with left:
         st.subheader("Class scores", anchor=False)
@@ -115,26 +122,20 @@ def show_result(result):
     with right:
         facts = result.get("reference_facts", [])
         if facts and result.get("verification_result"):
-            fact = facts[0]
-            source = result["retrieved_evidence"][fact["citation"] - 1]
-            st.subheader(fact["title"], anchor=False)
-            if fact["text"] != fact["quote"]:
-                st.write(fact["text"])
-            st.html(f'<blockquote>“{escape(fact["quote"])}”</blockquote>')
-            st.caption(f'[{source_name(source)}]({source["url"]}) · General background only')
+            st.subheader("Understanding the label", anchor=False)
+            for fact in facts:
+                source = result["retrieved_evidence"][fact["citation"] - 1]
+                st.markdown(f"**{fact['title']}**  \n{fact['text']} "
+                            f"[↗]({source['url']})")
+            st.caption("RAG retrieves National Cancer Institute passages to explain the label. "
+                       "The references cannot confirm the prediction.")
+            with st.expander("Read the source passages"):
+                for fact in facts:
+                    source = result["retrieved_evidence"][fact["citation"] - 1]
+                    st.html(f'<blockquote>“{escape(fact["quote"])}”</blockquote>')
+                    st.caption(f'[{source_name(source)}]({source["url"]})')
         else:
-            st.info("No matching passage could be verified.")
-    with st.expander("How the result was checked"):
-        st.write("The supervisor routes each step. The reference explains the label after scoring.")
-        names = {"preprocessing": "Image check", "classifier": "ResNet50",
-                 "uncertainty_gate": "Uncertainty", "retrieval": "NCI search",
-                 "reasoning": "Explanation", "verifier": "Evidence check", "report": "Report"}
-        for step in result["agent_trace"]:
-            if step["agent"] in names:
-                st.write(f"**{names[step['agent']]}** · {step.get('mode') or step['status']}")
-        st.caption("Supervisor decisions")
-        for d in result["decisions"]:
-            st.caption(f"{d['event']} → {d['action'].replace('_',' ')} · {d['mode']}")
+            st.info("No verified background is available for this label.")
     for col, (title, data, filename, mime) in zip(st.columns(3), [
         ("Download PDF", result["pdf"], "classification.pdf", "application/pdf"),
         ("Save Grad-CAM", result["views"]["Grad-CAM"], "grad-cam.png", "image/png"),
@@ -143,10 +144,10 @@ def show_result(result):
         col.download_button(title, data, filename, mime, width="stretch", on_click="ignore")
 
 
-st.caption("Educational model only. It cannot diagnose or exclude cancer. A specialist must review the full scan.")
+st.caption("Educational use only. This model cannot diagnose or exclude cancer.")
 upload = st.file_uploader("Upload a de-identified chest CT slice", type=["png","jpg","jpeg","dcm","dicom"],
                           on_change=clear_review, label_visibility="collapsed", key="ct_upload")
-st.caption("Use PNG or JPEG like the training images. DICOM is experimental. Remove names and identifying text.")
+st.caption("Upload a de-identified PNG or JPEG. DICOM support is experimental.")
 examples = sorted((DATA_DIR.parent / "Classification examples").glob("*.png"))
 example = None
 if upload is None and examples:

@@ -1,15 +1,15 @@
 .stApp {
   --cyan: #34c3eb;
-  --ink: #102436;
-  --muted: #486373;
-  --accent: #006782;
-  --panel: #edfbff;
-  --edge: #9adeef;
+  --ink: #edf6fc;
+  --muted: #aac0d0;
+  --accent: #70dcff;
+  --panel: #112332;
+  --edge: #294455;
   color: var(--ink);
-  background: linear-gradient(165deg, var(--panel), white 440px);
+  background: #09121d;
 }
 .stApp .block-container {max-width:1000px;padding:4rem 4%}
-.brand {display:flex;align-items:center;gap:16px;border-top:4px solid var(--cyan);padding:22px 0 8px}
+.brand {display:flex;align-items:center;gap:16px;padding:8px 0}
 .brand img {width:clamp(48px,6vw,68px);background:#041a26;border-radius:16px}
 .stApp .brand h1 {padding:0!important;font-size:clamp(24px,3vw,32px);letter-spacing:-1px}
 .brand p {margin:4px 0 0;color:var(--muted)}
@@ -18,13 +18,13 @@
   background:var(--panel);border:2px dashed var(--cyan);padding:24px 16px;border-radius:16px
 }
 .stApp [data-testid="stFileUploaderDropzone"] button {
-  background:var(--accent);color:white;border-color:var(--accent)
+  background:var(--accent);color:#09121d;border-color:var(--accent)
 }
-.stApp [data-testid="stFileUploaderDropzone"] button:hover {background:#004e64}
-.stApp details,.stApp [data-baseweb="select"]>div {border-color:var(--edge);background:white}
+.stApp [data-testid="stFileUploaderDropzone"] button:hover {background:#a1eaff}
+.stApp details,.stApp [data-baseweb="select"]>div {border-color:var(--edge);background:var(--panel)}
 .stApp summary:hover {background:var(--panel)}
 .summary {
-  display:grid;grid-template-columns:1.5fr .75fr 1.5fr;gap:12px;background:var(--panel);
+  display:grid;grid-template-columns:1fr auto;gap:12px;background:var(--panel);
   border:1px solid var(--edge);border-radius:16px;padding:18px 22px
 }
 .summary small {font:500 14px system-ui;color:var(--muted)}
@@ -34,14 +34,14 @@
 .scan-pair figure {background:#050a0e;border-radius:16px;border:1px solid var(--edge);margin:0;overflow:hidden}
 .scan-pair figcaption {background:#0b202c;color:#ddf7ff;padding:10px 16px;font-weight:600}
 .scan-pair img {display:block;width:100%;height:auto;max-height:440px;object-fit:contain}
+.stApp .brand h1, .stApp h3 {color:var(--ink)}
 .stApp blockquote {margin:0;padding:14px 18px;border-left:4px solid var(--cyan);background:var(--panel);color:var(--ink)}
 @media(max-width:640px){
-  .summary {grid-template-columns:1fr 1fr;padding:14px}
-  .summary div:first-child {grid-column:1/-1}
+  .summary {grid-template-columns:1fr auto;padding:14px}
   .scan-pair {grid-template-columns:1fr}
 }
 .score {display:grid;grid-template-columns:1fr auto;gap:5px;margin:0 0 15px;font-size:15px}
 .score b {font-variant-numeric:tabular-nums;color:var(--accent)}
-.score div {grid-column:1/-1;background:#e2f1f5;border-radius:8px;overflow:hidden}
-.score i {display:block;height:8px;background:#5bb9cc}
-.score:first-child i {background:#007e9c}
+.score div {grid-column:1/-1;background:#203544;border-radius:8px;overflow:hidden}
+.score i {display:block;height:8px;background:#5887a0}
+.score:first-child i {background:var(--cyan)}

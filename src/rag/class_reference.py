@@ -25,6 +25,13 @@ def matches(label, doc):
             and term in doc["text"].lower())
 
 
+def biopsy_source(doc):
+    return (doc["url"].split("#")[0] ==
+            "https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq"
+            and "A biopsy needle" in doc["text"]
+            and "checked under the microscope for signs of cancer" in doc["text"])
+
+
 def retrieve(label, retry=False):
     if label not in CLASSES:
         return []
@@ -34,5 +41,11 @@ def retrieve(label, retry=False):
     scores = (matrix @ vectorizer.transform([query]).T).toarray().ravel()
     for i in scores.argsort()[::-1]:
         if scores[i] > 0 and matches(label, docs[i]):
-            return [{**docs[i], "score": float(scores[i])}]
+            evidence = [{**docs[i], "score": float(scores[i])}]
+            if label != "normal":
+                # Provide general context on tissue testing, never a recommendation.
+                context = next((doc for doc in docs if biopsy_source(doc)), None)
+                if context:
+                    evidence.append(context.copy())
+            return evidence
     return []

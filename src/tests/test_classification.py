@@ -47,10 +47,38 @@ class ClassificationTests(unittest.TestCase):
             state.update(reasoning_agent(state))
             checked = verifier_agent(state)
             self.assertTrue(checked["verification_result"], label)
+            expected = 1 if label == "normal" else 2
+            self.assertEqual(len(checked["reference_facts"]), expected)
+            if expected == 2:
+                state["retrieved_evidence"][1]["url"] = "https://example.org/"
+                self.assertEqual(len(verifier_agent(state)["reference_facts"]), 1)
             quote = checked["reference_facts"][0]["quote"]
             self.assertIn(quote, state["retrieved_evidence"][0]["text"])
             state["prediction"]["predicted_class"] = "normal" if label != "normal" else CLASSES[0]
             self.assertFalse(verifier_agent(state)["verification_result"])
+
+    @unittest.skipUnless(EXAMPLES.is_dir(), "Optional local example files")
+    def test_missing_evidence_preserves_scores(self):
+        data = (EXAMPLES / "normal.png").read_bytes()
+        with patch("src.rag.class_reference.retrieve", return_value=[]):
+            result = self.graph.invoke({"upload": data, "dicom_input": False})
+        self.assertEqual(result["attempts"]["retrieval"], 2)
+        self.assertFalse(result["verification_result"])
+        self.assertFalse(result["reference_facts"])
+        self.assertEqual(result["prediction"]["predicted_class"], "normal")
+        self.assertNotIn("cancer.gov", result["final_report"])
+
+    @unittest.skipUnless(EXAMPLES.is_dir(), "Optional local example files")
+    def test_router_cannot_distinguish_labels_by_passage_count(self):
+        calls = []
+        for label in ("normal", "adenocarcinoma"):
+            data = (EXAMPLES / (label + ".png")).read_bytes()
+            with patch("src.agents.global_supervisor.select_action",
+                       side_effect=lambda stage, count, actions: (actions[0], "local", "")) as router:
+                self.graph.invoke({"upload": data, "dicom_input": False})
+                calls.append(router.call_args_list)
+        self.assertTrue(calls[0])
+        self.assertEqual(*calls)
 
     @unittest.skipUnless(EXAMPLES.is_dir(), "Optional local example files")
     def test_full_graph_and_reports(self):

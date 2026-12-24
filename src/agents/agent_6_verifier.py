@@ -31,7 +31,7 @@ def verifier_agent(state: DiagnosticState) -> dict:
 
     notes = "No supporting passage." if not evidence else "Citation or quote mismatch."
     if valid and state.get("classification"):
-        from src.rag.class_reference import matches
+        from src.rag.class_reference import biopsy_source, matches
         from src.agents.agent_5_reasoning import cached_answer
         doc = evidence[citation - 1]
         valid = matches(state["prediction"]["predicted_class"], doc)
@@ -59,6 +59,9 @@ def verifier_agent(state: DiagnosticState) -> dict:
             sentence = next((s for s in re.split(r"(?<=\.)\s+", evidence[1]["text"])
                              if "checked under the microscope for signs of cancer" in s
                              and "needle" in s and "tissue" in s), None)
+            if state.get("classification") and (state["prediction"]["predicted_class"] == "normal"
+                                                or not biopsy_source(evidence[1])):
+                sentence = None
             if sentence:
                 facts.append({"title": "How a needle biopsy checks for cancer",
                               "text": sentence, "citation": 2, "quote": sentence})

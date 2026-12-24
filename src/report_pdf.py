@@ -56,6 +56,8 @@ def make_pdf(result, image_bytes):
     line(escape(result.get("verification_notes") or ""), 9, TEAL)
     sources = {}
     for i, source in enumerate(result.get("retrieved_evidence", []), 1):
+        if result.get("classification") and not any(f["citation"] == i for f in result.get("reference_facts", [])):
+            continue
         sources.setdefault((source_name(source), source["url"]), []).append(str(i))
     for (title, url), numbers in sources.items():
         refs = ", ".join(numbers)

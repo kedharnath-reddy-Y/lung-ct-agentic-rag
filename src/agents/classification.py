@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 
 from src.model_service import ModelService
-from src.config import MODEL_DIR
+from src.config import MODEL_DIR, MARGIN_THRESHOLD
 from src.agents.agent_0_state import DiagnosticState
 from src.agents.agent_1_prep import image_pattern
 from src.agents.agent_3_uncertainty import uncertainty_gate_agent
@@ -90,9 +90,13 @@ def classify(state):
 def check(state):
     result = uncertainty_gate_agent(state)
     result["topic"] = state["prediction"]["predicted_label"]
-    result["escalation_reason"] = ("The model is uncertain. Treat this result as inconclusive."
-                                   if result["needs_escalation"] else
-                                   "The model can still make mistakes. A specialist must review the full scan.")
+    if result["needs_escalation"]:
+        margin = state["prediction"]["margin"]
+        reason = (f"The top two scores are only {100 * margin:.1f} percentage points apart."
+                  if margin < MARGIN_THRESHOLD else "The scores are spread across several classes.")
+        result["escalation_reason"] = f"{reason} Treat this result as inconclusive."
+    else:
+        result["escalation_reason"] = "The model can still make mistakes. A specialist must review the full scan."
     return result
 
 

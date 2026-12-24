@@ -1,4 +1,4 @@
-"""One dispatch point for the seven V5 workers. No scan content leaves this graph."""
+"""One dispatch point for seven workers. No scan content leaves this graph."""
 from io import BytesIO
 from math import isfinite
 
@@ -38,7 +38,7 @@ def overlays_intact(state):
         for name, data in state["views"].items():
             with Image.open(BytesIO(data), formats=["PNG"]) as image:
                 scale = 2 if name in ("Mask", "Combined") else 1
-                if image.size != tuple(scale * n for n in state["image"].shape[::-1]):
+                if image.size != tuple(scale * n for n in state["image"].shape[:2][::-1]):
                     return False
                 image.verify()
     except (OSError, ValueError, SyntaxError):
@@ -54,7 +54,10 @@ def report_complete(state):
         return False
     if state.get("audit_report"):
         p = state["prediction"]
-        if f"Slice score {p['score']:.3f}  |  Cutoff {p['cutoff']:.2f}" not in text:
+        if p.get("model") == "ResNet50":
+            if not all(f"{name} {score:.2%}" in text for name, score in p["probabilities"].items()):
+                return False
+        elif f"Slice score {p['score']:.3f}  |  Cutoff {p['cutoff']:.2f}" not in text:
             return False
         for fact in state["reference_facts"]:
             source = state["retrieved_evidence"][fact["citation"] - 1]
@@ -81,6 +84,19 @@ def options(state):
         return "input accepted", ["classifier"]
     if last == "classifier":
         pred = state.get("prediction") or {}
+        if state.get("classification"):
+            from src.config import CLASSES, CLASS_DISPLAY_NAMES
+            scores = pred.get("probabilities", {})
+            label = pred.get("predicted_class")
+            if (label not in CLASSES or set(scores) != set(CLASS_DISPLAY_NAMES.values())
+                    or not all(isfinite(v) and 0 <= v <= 1 for v in scores.values())
+                    or abs(sum(scores.values()) - 1) > 1e-5
+                    or CLASS_DISPLAY_NAMES[label] != pred.get("predicted_label")
+                    or scores[CLASS_DISPLAY_NAMES[label]] != max(scores.values())
+                    or pred.get("confidence") != max(scores.values())
+                    or set(state.get("views", {})) != {"Original", "Grad-CAM"}):
+                return "incomplete classification", ["stop"]
+            return "four scores checked", ["audit_overlays", "uncertainty_gate"]
         if (not all(isfinite(pred.get(k, float("nan"))) for k in ("score", "low", "high"))
                 or set(state.get("views", {})) != {"Original", "Grad-CAM", "Mask", "Combined"}):
             return "incomplete prediction", ["stop"]
@@ -117,10 +133,11 @@ def global_supervisor(state):
     if len(allowed) > 1:
         # Only internal worker names, counts and fixed events. Never serialize state.
         progress = ", ".join(f"{k} x{n}" for k, n in state["attempts"].items())
-        metadata = f"V5 workflow: {progress}. Last worker: {last}. Event: {event}"
+        task = "Classification" if state.get("classification") else "V5"
+        metadata = f"{task} workflow: {progress}. Last worker: {last}. Event: {event}"
         action, mode, issue = select_action(metadata, len(state.get("retrieved_evidence") or []), allowed)
 
-    if action == "audit_overlays" and not overlays_intact(state):
+    if (action == "audit_overlays" or (state.get("classification") and action == "uncertainty_gate")) and not overlays_intact(state):
         event, action = "invalid overlay", "stop"
     target = {"audit_overlays": "uncertainty_gate", "audit_report": "report",
               "retry_agent": last, "retrieve_again": "retrieval",

@@ -77,7 +77,7 @@ def reasoning_agent(state: DiagnosticState) -> dict:
             explanation = cached_answer(evidence[0])
             if explanation:
                 mode = "Saved plain-language summary"
-        if explanation and explanation.get("summary") and not (CACHE / "verify/model_quantized.onnx").exists():
+        if not state.get("classification") and explanation and explanation.get("summary") and not (CACHE / "verify/model_quantized.onnx").exists():
             # Keep only the selected quotation. The verifier still checks it against the cited passage.
             explanation = dict(explanation, summary="")
             mode += " · quote only (support model unavailable)"

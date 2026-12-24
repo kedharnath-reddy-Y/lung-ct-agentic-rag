@@ -32,12 +32,16 @@ def make_pdf(result, image_bytes):
         line("Expert review required. The model is uncertain about this image.", 11, "#9A480B", True)
 
     pictures = [Image(source, width=237, height=165, kind="proportional")
-                for source in (BytesIO(image_bytes), result["grad_cam_path"])]
+                for source in (BytesIO(image_bytes), BytesIO(result["views"]["Grad-CAM"]) if "views" in result else result["grad_cam_path"])]
     table = Table([pictures, ["Input slice", "Grad-CAM · model attention"]], colWidths=[251, 251])
     table.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER"),
                                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#101D29")),
                                ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
     story.extend([table, Spacer(1, 10)])
+    if result.get("dicom_input"):
+        line("Experimental DICOM conversion. Only PNG and JPEG exports were used for training.")
+    if prediction.get("has_heat") is False:
+        line("No positive Grad-CAM signal. The original image is repeated.")
     line("Class scores", 14, INK, True)
     scores = sorted(prediction["probabilities"].items(), key=lambda pair: -pair[1])
     rows = [[name, f"{score:.2%}"] for name, score in scores]

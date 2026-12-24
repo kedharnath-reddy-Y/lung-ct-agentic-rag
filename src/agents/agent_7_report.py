@@ -20,7 +20,8 @@ from datetime import datetime
 from pathlib import Path
 
 from src.agents.agent_0_state import DiagnosticState
-from src.config import OUTPUT_DIR, CLASS_DISPLAY_NAMES
+from src.config import OUTPUT_DIR
+from src.rag.presentation import interpret_result, source_name
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -52,7 +53,7 @@ def report_agent(state: DiagnosticState) -> dict:
 
     # ━━━ HEADER ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     lines.append("╔══════════════════════════════════════════════════════════════╗")
-    lines.append("║      🫁 LUNG CANCER CT SCAN — AI DIAGNOSTIC REPORT         ║")
+    lines.append("║      🫁 LUNG CANCER CT SCAN — RESEARCH REVIEW              ║")
     lines.append("║      Agentic RAG-Based Classification System               ║")
     lines.append("╚══════════════════════════════════════════════════════════════╝")
     lines.append("")
@@ -73,12 +74,13 @@ def report_agent(state: DiagnosticState) -> dict:
         margin     = prediction.get("margin", 0.0)
         probs      = prediction.get("probabilities", {})
 
-        lines.append(f"  Model prediction:  {label}")
+        lines.append(interpret_result(state))
+        lines.append("  References explain the label and cannot confirm the classification.")
         lines.append(f"  Confidence:           {confidence:.1%}")
         lines.append(f"  Entropy:              {entropy:.4f}")
         lines.append(f"  Top-2 Margin:         {margin:.4f}")
         lines.append("")
-        lines.append("  Class Probabilities:")
+        lines.append("  Class scores:")
         for cls, prob in sorted(probs.items(), key=lambda x: x[1], reverse=True):
             indicator = " ◄ PREDICTED" if prob == confidence else ""
             lines.append(f"    {cls:30s} {prob:7.1%}{indicator}")
@@ -101,7 +103,7 @@ def report_agent(state: DiagnosticState) -> dict:
     }
     icon = risk_icons.get(risk_level, "⚪")
     lines.append(f"  Uncertainty:           {icon} {risk_level.upper()}")
-    lines.append(f"  Escalation Required:  {'YES ⚠️' if escalation else 'No'}")
+    lines.append(f"  Uncertainty flag:      {'YES ⚠️' if escalation else 'No'}")
     if esc_reason:
         lines.append(f"  Reason:               {esc_reason}")
 
@@ -113,9 +115,7 @@ def report_agent(state: DiagnosticState) -> dict:
         lines.append("═" * 62)
         lines.append("  🔥 EXPLAINABILITY (Grad-CAM)")
         lines.append("═" * 62)
-        lines.append(f"  Heatmap saved to: {Path(gradcam_path).name}")
-        lines.append("  The heatmap highlights which lung regions the model")
-        lines.append("  focused on when making its prediction.")
+        lines.append("  Heat shows what influenced the score. It does not outline a tumor.")
         lines.append("")
 
     # ━━━ REFERENCE BACKGROUND ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -148,9 +148,11 @@ def report_agent(state: DiagnosticState) -> dict:
         lines.append("  📚 EVIDENCE CITATIONS")
         lines.append("═" * 62)
         for i, e in enumerate(evidence, 1):
-            lines.append(f"  [{i}] {e['source']}")
+            lines.append(f"  [{i}] {source_name(e)}")
             lines.append(f"      {e['url']}")
-            lines.append(f"      {e['text']}")
+            for fact in state.get("reference_facts", []):
+                if fact["citation"] == i:
+                    lines.append(f"      {fact['quote']}")
             lines.append("")
 
     # ━━━ AGENT PIPELINE TRACE ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -196,3 +198,20 @@ def report_agent(state: DiagnosticState) -> dict:
             "report_length": len(final_report),
         }],
     }
+
+
+def classification_report(state):
+    """Keep browser reports in memory, including only checked citations."""
+    interpretation = interpret_result(state)
+    lines = ["Lung CT classification | Educational use only", interpretation,
+             state["escalation_reason"], ""]
+    if state.get("dicom_input"):
+        lines.append("Experimental DICOM conversion outside the Kaggle evaluation.")
+    for name, score in state["prediction"]["probabilities"].items():
+        lines.append(f"{name} {score:.2%}")
+    lines.extend(["", state["clinical_reasoning"]])
+    for fact in state.get("reference_facts", []):
+        doc = state["retrieved_evidence"][fact["citation"] - 1]
+        lines.extend([fact["quote"], source_name(doc), doc["url"]])
+    return dict(final_report="\n".join(lines), interpretation=interpretation,
+                agent_trace=[{"agent": "report", "status": "Ready"}])

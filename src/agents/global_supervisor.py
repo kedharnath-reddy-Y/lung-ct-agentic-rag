@@ -224,7 +224,8 @@ def global_supervisor(state):
               "retry_agent": last, "retrieve_again": "retrieval",
               "summarize": "reasoning", "quote": "reasoning", "withhold": "verifier",
               "stop": END, "finish": END}.get(action, action)
-    decision = dict(after=last, event=event, allowed=allowed, action=action, mode=mode, target=target)
+    decision = dict(after=last, event=event, allowed=allowed, action=action, mode=mode, target=target,
+                    issue=issue)
     update = dict(next_worker=target, decisions=state.get("decisions", []) + [decision])
     if last == "uncertainty_gate" and state.get("classification"):
         update["route"] = action

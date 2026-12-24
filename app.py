@@ -108,8 +108,9 @@ def show_workflow(result):
         decisions = result.get("decisions", [])
         modes = {d["mode"] for d in decisions}
         routing = "Groq assisted" if "Groq" in modes else "Local rules"
-        if "local fallback" in modes:
-            routing += " · local fallback used"
+        issues = dict.fromkeys(d["issue"] for d in decisions if d.get("issue"))
+        if issues:
+            routing += " · " + ", ".join(issues)
         st.caption(f"LangGraph supervisor · {routing} · Retries {retries}")
         for decision in decisions:
             if decision["action"] in {"retry_agent", "retrieve_again", "withhold", "quote", "stop"}:

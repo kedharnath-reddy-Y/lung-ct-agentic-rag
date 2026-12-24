@@ -87,6 +87,16 @@ class FourClassSupervisorTests(unittest.TestCase):
             self.assertEqual(result["decisions"][4]["mode"], "local fallback")
             self.assertEqual(result["decisions"][-1]["action"], "finish")
 
+    def test_rate_limit_explains_fallback_without_exposing_details(self):
+        error = RuntimeError("private provider message")
+        error.status_code = 429
+        self.choose.side_effect = error
+        result = self.invoke()
+        self.assertEqual(result["decisions"][4]["issue"], "Groq rate limit")
+        self.assertNotIn("private provider message", str(result["decisions"]))
+        self.assertTrue(result["verification_result"])
+        self.assertEqual(result["decisions"][-1]["action"], "finish")
+
     def test_uncertain_and_abstain_routes(self):
         for top, route in [(.56, "screening_context"), (.42, "abstain")]:
             self.prediction.update(confidence=top, entropy=1.2, margin=top-.35)

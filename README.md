@@ -1,43 +1,63 @@
-# Lung CT review · V5
+# Spectrum · Four-class lung CT classification
 
 [Open the Streamlit app](https://lung-ct-agentic-rag.streamlit.app/)
 
-This research demo scores one axial CT slice for evidence of an annotated primary tumor. It combines a ResNet18 and ResNet34 ensemble with a predicted outline, a mask marker and shift-averaged Grad-CAM.
+Upload a single de-identified chest CT image. The app compares **adenocarcinoma**, **large cell carcinoma**, **normal** and **squamous cell carcinoma**. It shows the four scores, the input beside Grad-CAM, a plain-language explanation and a linked National Cancer Institute passage. Download a PDF, text report or Grad-CAM image.
+
+This is a student research demo. A score compares four training labels. It cannot establish a diagnosis, and a normal label on one slice cannot rule out cancer. Grad-CAM shows which pixels influenced a score. It cannot establish a tumor boundary.
 
 ## Run locally
 
-Use a Python 3.11 or 3.12 virtual environment in the project root.
+Use Python 3.11 or 3.12 in a virtual environment.
 
 ```sh
 python -m pip install -r requirements.txt
 python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8515
 ```
 
-Open http://127.0.0.1:8515. Keep the two checkpoint files and the six public examples together in `src/models/v5`. The app checks both checkpoint hashes before inference.
+Open http://127.0.0.1:8515. No training, Kaggle login, API key or model download is needed after cloning the repository and installing dependencies.
 
-## Project layout
+- Prefer a de-identified PNG or JPEG axial chest CT export, up to 4 megapixels and 8 MB. A coarse check against training image patterns rejects some unrelated inputs. It cannot authenticate CT images.
+- Single-frame axial CT DICOM conversion is experimental. It requires orientation and rescale tags and uses a fixed window. The Kaggle accuracy does not apply to DICOM scans.
+- The app reads optional local PNG examples from `Data/Kaggle/Classification examples/`. Filenames supply the example labels only after inference. No Kaggle test images are included in Git.
+- Use public or de-identified data only. The Streamlit server processes uploads in memory. The workflow does not write uploads or reports to disk.
 
-- `app.py` starts Streamlit. The visual assets live in `src/frontend`.
-- `src/models/v5` contains both checkpoint files and the example slices. `src/locator_v5.py` runs inference and Grad-CAM.
-- `src/agents` runs the LangGraph workflows. `src/rag/knowledge_base` contains the reference passages and saved summaries.
-- `src/tests` contains the checks. Local experiments, demonstration files and documents live separately under `Experiments`, `Data` and `Documents` when available.
+## Checkpoint selection
 
-## Try the demo
+The [Kaggle Chest CT-Scan Images](https://www.kaggle.com/datasets/mohamedhanyyy/chest-ctscan-images) Colab runs used the dataset folders and a duplicate audit. The three checkpoints were replayed on the same 288 retained test images.
 
-- LUNG1-137 slice 1 shows a flagged case with both localization points inside its expert outline. Slice 2 has an empty reference and a below-cutoff score.
-- LUNG1-004 slice 1 shows a case where Grad-CAM peaks outside the expert contour. Slice 2 illustrates a missed annotation.
-- Upload one de-identified single-frame axial MONOCHROME2 CT DICOM with orientation, slope and intercept. Remove embedded identifying text first. DICOM is preferred. Experimental 8-bit PNG and JPG/JPEG uploads should show a full axial slice without overlays. Image type and original CT intensities cannot be verified for exports. Their predictions and localization can be unreliable.
-- Test with `python -m unittest discover -s src/tests -p test_v5.py` in the environment. The six public examples are from [NSCLC-Radiomics](https://doi.org/10.7937/K9/TCIA.2015.PF0M9REI). Training also used [NSCLC Radiogenomics](https://doi.org/10.7937/K9/TCIA.2017.7hs46erv).
+| ResNet50 run | Correct | Test accuracy |
+|---|---:|---:|
+| Baseline, selected | 247/288 | 85.76% |
+| Regularized | 241/288 | 83.68% |
+| Border | 211/288 | 73.26% |
 
-## Reading the results
+The baseline reached 99.39% training accuracy and 80.00% validation accuracy. Its test recall was 96/120 for adenocarcinoma, 48/51 for large cell, 26/27 for normal and 77/90 for squamous cell. The gap and repeated comparisons on the same **image-level** split limit generalization. Patient overlap is unknown. This is not an independent clinical evaluation.
 
-The 0.30 slice cutoff and 0.34 mask threshold are from the V5 checkpoint. The score is uncalibrated. The displayed localization combines five aligned Grad-CAM views with a separately predicted contour and a marker inside the largest mask component. Small shifts check stability. Consistency warnings are heuristics. The model cannot identify a cancer subtype or rule out cancer. Treat this as educational software.
+[Evaluation summary](src/models/kaggle/summary.json) · [Per-class results](src/models/kaggle/classification_report.csv) · [Training configuration](src/models/kaggle/model_config.json)
 
-LangGraph runs input validation, V5 inference, consistency checks, local retrieval, supervision, explanation, verification and reporting. The image workflow uses local evidence and checked text. An optional Groq supervisor receives only workflow stage, match counts and allowed actions. The separate reference search may send general queries and public passages to a configured provider. Keep personal data out of queries. For offline use leave AI credentials unset and keep the local reference model cache. Rebuild missing reference models with `python -m src.rag.models`. Use a private .env file for optional GROQ_API_KEY and RAG_MODEL settings.
+The [model service](src/model_service.py) verifies the checkpoint hash, loads the epoch 10 head and class order, and reproduces the Colab 224 × 224 RGB resize, normalization and temperature scaling. The 24 appearance templates are averaged clusters of coarse 20 × 20 patterns from the 492 retained training images. They do not vote on the class.
 
-The demo includes selected successes and errors. The evaluation unit is a slice. The original 344 held-out slices yielded 86.0% accuracy. On 124 selected external slices from 31 [RIDER patients](https://doi.org/10.7937/tcia.2020.jit9grk8), accuracy was 75.8%.
+## Seven agents and a supervisor
 
+[The LangGraph supervisor](src/agents/global_supervisor.py) gets control after each worker. It checks scores and images, limits retries, and withholds unsupported evidence. The active [classification workflow](src/agents/classification.py) uses these steps.
 
-## Source and use
+1. Check the uploaded image and remove metadata from rendered views.
+2. Score all four labels with ResNet50 and compute Grad-CAM for the top label.
+3. Flag uncertainty using score, entropy and the gap between the two leading classes.
+4. Rank NCI patient passages with TF-IDF and match the predicted class and source page.
+5. Retrieve a saved plain-language explanation keyed to the passage, or use a direct excerpt.
+6. Check the class, citation, source wording and saved summary. This checks reference consistency, not the prediction.
+7. Assemble a downloadable report with the same scores and evidence.
 
-The examples are windowed and resized CT slices with reference contours from Aerts HJWL et al. (2014), [NSCLC-Radiomics, version 4](https://doi.org/10.7937/K9/TCIA.2015.PF0M9REI), The Cancer Imaging Archive, [CC BY-NC 3.0](https://creativecommons.org/licenses/by-nc/3.0/). Use these examples for noncommercial education. An empty primary tumor mask describes only that slice.
+The reference library uses the NCI pages on [non-small cell lung cancer](https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq) and [screening limitations](https://www.cancer.gov/types/lung/patient/lung-screening-pdq). Retrieval happens after classification. Scan evidence stays local to the app server. Optional Groq routing uses LangChain and receives only fixed workflow metadata and passage counts. Set `GROQ_API_KEY` and `RAG_MODEL` in Streamlit secrets or a private local environment if desired. Without them the supervisor follows local rules. There is no live LLM generation from patient data.
+
+The older V5 localization experiment remains available for regression checks. The app does not load its models.
+
+## Verify
+
+```sh
+python -m unittest -v src.tests.test_classification src.tests.test_global_supervisor src.tests.test_v5
+```
+
+The full Colab replay requires the original baseline ZIP under `Experiments/Classification/ResNet50 Baseline/Results/` and Kaggle test images under `Data/Kaggle/Images/test/`. Local-only tests skip when their inputs are absent.

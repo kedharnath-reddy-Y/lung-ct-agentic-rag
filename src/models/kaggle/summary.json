@@ -1,0 +1,62 @@
+{
+  "scores": {
+    "ResNet50": {
+      "accuracy": 0.8576388888888888,
+      "balanced_accuracy": 0.8899237472766884,
+      "macro_precision": 0.8744873604948231,
+      "macro_recall": 0.8899237472766884,
+      "macro_f1": 0.8777294249846989,
+      "weighted_f1": 0.8589497347761025,
+      "macro_specificity": 0.9487979934973605,
+      "macro_auc": 0.9686066745317539,
+      "ece": 0.1178488087736898
+    },
+    "Majority": {
+      "accuracy": 0.4166666666666667,
+      "balanced_accuracy": 0.25,
+      "macro_precision": 0.10416666666666667,
+      "macro_recall": 0.25,
+      "macro_f1": 0.14705882352941177,
+      "weighted_f1": 0.2450980392156863,
+      "macro_specificity": 0.75,
+      "macro_auc": 0.5,
+      "ece": 0.5833333333333333
+    }
+  },
+  "epoch": 10,
+  "temperature": 2.594833640471769,
+  "test_ece_before": 0.06682013378789026,
+  "test_ece_after": 0.1178488087736898,
+  "counts": {
+    "train": {
+      "adenocarcinoma": 194,
+      "large.cell.carcinoma": 114,
+      "normal": 32,
+      "squamous.cell.carcinoma": 152
+    },
+    "valid": {
+      "adenocarcinoma": 23,
+      "large.cell.carcinoma": 21,
+      "normal": 6,
+      "squamous.cell.carcinoma": 15
+    },
+    "test": {
+      "adenocarcinoma": 120,
+      "large.cell.carcinoma": 51,
+      "normal": 27,
+      "squamous.cell.carcinoma": 90
+    }
+  },
+  "split": "image-level",
+  "classes": [
+    "adenocarcinoma",
+    "large.cell.carcinoma",
+    "normal",
+    "squamous.cell.carcinoma"
+  ],
+  "train_accuracy": 0.9939024448394775,
+  "validation_accuracy": 0.800000011920929,
+  "validation_macro_f1": 0.8339314194577352,
+  "limitations": "Previously evaluated image split. Patient overlap unknown.",
+  "review_rate": 0.28125
+}

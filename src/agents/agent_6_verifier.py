@@ -30,15 +30,26 @@ def verifier_agent(state: DiagnosticState) -> dict:
         valid = " ".join(quote.split()) in " ".join(evidence[citation - 1]["text"].split())
 
     notes = "No supporting passage." if not evidence else "Citation or quote mismatch."
-    if valid and summary:
+    if valid and state.get("classification"):
+        from src.rag.class_reference import matches
+        from src.agents.agent_5_reasoning import cached_answer
+        doc = evidence[citation - 1]
+        valid = matches(state["prediction"]["predicted_class"], doc)
+        if summary:
+            # Only the reviewed local summary paired with this exact source is allowed.
+            valid = valid and answer == cached_answer(doc)
+        notes = "Class or source mismatch."
+    elif valid and summary:
         valid = supported(quote, summary)
         notes = "Summary failed the support check."
     facts = []
     if valid:
         notes = "Source wording matched."
         if summary:
-            notes += " Automated support check passed."
+            notes += " Saved summary matched." if state.get("classification") else " Automated support check passed."
         title = "What the label means" if state.get("prediction") else "Short answer"
+        if state.get("classification") and state["prediction"]["predicted_class"] == "normal":
+            title = "What a normal label can miss"
         if (state.get("prediction") or {}).get("model") == "V5":
             title = ("Why screening can raise a false alarm" if state["prediction"]["flagged"]
                      else "Why screening can miss cancer")

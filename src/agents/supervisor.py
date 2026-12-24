@@ -23,7 +23,7 @@ Stage: {stage}. Matching passages: {matches}. Allowed actions: {', '.join(allowe
 Prefer summarize for relevant evidence, quote for weak evidence or a failed
 summary check, retrieve_again for a missed lookup, and withhold when exhausted.
 Every summary and quote will be independently checked."""
-    if stage.startswith("V5 "):
+    if stage.startswith(("V5 ", "Classification ")):
         prompt = f"""You supervise a seven-agent workflow. Select exactly one permitted
 action. Return JSON with one key "action". You have operational metadata only.
 {stage}. Passage count: {matches}. Allowed actions: {', '.join(allowed)}.

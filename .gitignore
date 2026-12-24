@@ -34,3 +34,4 @@ kaggle.json
 /src/rag/knowledge_base/ct_patterns.npy
 /src/tests/test_agentic_workflow.py
 /src/tests/test_rag.py
+!/src/models/kaggle/best_resnet50.pth

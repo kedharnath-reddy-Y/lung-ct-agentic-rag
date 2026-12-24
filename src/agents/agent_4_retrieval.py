@@ -32,7 +32,10 @@ def retrieval_agent(state: DiagnosticState) -> dict:
     if prediction and not is_slice:
         query = label.replace(".", " ") if label in CLASSES else ""
     try:
-        if screening and (not prediction or is_slice):
+        if state.get("classification"):
+            from src.rag.class_reference import retrieve
+            evidence = retrieve(label, retry)
+        elif screening and (not prediction or is_slice):
             evidence = search(query, patient_phrase=query.split()[0], limit=1)
         elif label in CLASSES and not retry:
             evidence = patient_passages(label)

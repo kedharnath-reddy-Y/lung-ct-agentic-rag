@@ -16,13 +16,13 @@ from dotenv import load_dotenv
 # ─────────────────────────────────────────────────────────────────────────────
 PROJECT_ROOT = Path(__file__).resolve().parent.parent  # majorProject/
 load_dotenv(PROJECT_ROOT / ".env")
-# Earlier four-class experiments are optional for the V5 app.
+# Keep training data and local experiment outputs separate from the deployed checkpoint.
 EARLY_RUNS = PROJECT_ROOT / "Experiments" / "Classification" / "Early runs"
-MODEL_DIR = EARLY_RUNS / "Local training" / "outputs" / "models"
+MODEL_DIR = PROJECT_ROOT / "src" / "models" / "kaggle"
 MODEL_PATH = MODEL_DIR / "best_resnet50.pth"
 DATA_DIR = PROJECT_ROOT / "Data" / "Kaggle" / "Images"
 OUTPUT_DIR = EARLY_RUNS / "Legacy reports"
-if MODEL_DIR.is_dir() or DATA_DIR.is_dir():
+if DATA_DIR.is_dir():
     for name in ("reports", "gradcam", "logs"):
         (OUTPUT_DIR / name).mkdir(parents=True, exist_ok=True)
 
@@ -43,7 +43,7 @@ NUM_CLASSES  = len(CLASSES)
 CLASS_DISPLAY_NAMES = {
     "adenocarcinoma":          "Adenocarcinoma",
     "large.cell.carcinoma":    "Large Cell Carcinoma",
-    "normal":                  "Normal Pulmonary Tissue",
+    "normal":                  "Normal",
     "squamous.cell.carcinoma": "Squamous Cell Carcinoma",
 }
 

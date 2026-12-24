@@ -6,7 +6,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import pydicom
+from src.ct_input import read_axial, window_ct
 from PIL import Image, ImageOps
 import torch
 from torch import nn
@@ -132,26 +132,8 @@ def read_export(data):
 
 
 def read_dicom(data):
-    ct = pydicom.dcmread(BytesIO(data))
-    if (ct.Modality != "CT" or int(getattr(ct,"NumberOfFrames",1)) != 1
-        or "LOCALIZER" in getattr(ct,"ImageType",[]) or getattr(ct,"BurnedInAnnotation","")=="YES"
-        or not (64 <= ct.Rows <= 2048 and 64 <= ct.Columns <= 2048)):
-        raise ValueError("Expected one axial CT slice")
-    orientation = np.asarray(ct.ImageOrientationPatient,dtype=float).reshape(2,3)
-    if not np.isfinite(orientation).all() or np.max(abs(orientation[:,2])) >= .15:
-        raise ValueError("Expected axial orientation")
-    if not np.allclose(orientation @ orientation.T,np.eye(2),atol=.01):
-        raise ValueError("Invalid orientation")
-    if not np.isfinite([float(ct.RescaleSlope),float(ct.RescaleIntercept)]).all() or not float(ct.RescaleSlope):
-        raise ValueError("Missing CT rescale information")
-    return cv2.resize(window_ct(ct),(SIZE,SIZE),interpolation=cv2.INTER_AREA)
+    return cv2.resize(read_axial(data), (SIZE, SIZE), interpolation=cv2.INTER_AREA)
 
-
-def window_ct(ct):
-    if ct.Modality!="CT" or ct.PhotometricInterpretation!="MONOCHROME2" or ct.pixel_array.ndim!=2:
-        raise ValueError("Expected one MONOCHROME2 CT slice")
-    hu = ct.pixel_array.astype("float32")*float(ct.RescaleSlope)+float(ct.RescaleIntercept)
-    return np.clip((hu+1350)*255/1500,0,255).astype("uint8")
 
 def normalize(x):
     return (x.astype(np.float32)/255.-.5)/.25

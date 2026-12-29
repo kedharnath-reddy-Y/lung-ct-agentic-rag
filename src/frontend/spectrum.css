@@ -32,6 +32,7 @@
 .summary div:first-child strong {color:var(--accent)}
 .scan-pair {display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .scan-pair figure {background:#050a0e;border-radius:16px;border:1px solid var(--edge);margin:0;overflow:hidden}
+.scan-pair figure:only-child {grid-column:1/-1}
 .scan-pair figcaption {background:#0b202c;color:#ddf7ff;padding:10px 16px;font-weight:600}
 .scan-pair img {display:block;width:100%;height:auto;max-height:440px;object-fit:contain}
 .stApp .brand h1, .stApp h3 {color:var(--ink)}

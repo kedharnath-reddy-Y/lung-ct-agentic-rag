@@ -2,15 +2,19 @@
 
 [Corpus](src/rag/knowledge_base/nci.json) · [Four-class retriever](src/rag/class_reference.py) · [Verifier](src/agents/agent_6_verifier.py)
 
-## Current library after Phase 2B and 2C
+## Question answering
 
-The [15 selected NCI passages](src/rag/knowledge_base/nci.json) cover the three definitions, screening limitations, CT images, diagnostic testing and the scope of non-small cell lung cancer. The 61 excluded and 24 optional entries were removed. The [two NICE records](src/rag/knowledge_base/guidelines.json) carry separate recommendation numbers, dates and applicable labels.
+The 54 records include [24 archived passages](src/rag/knowledge_base/background.json) and ten additional [summaries](src/rag/knowledge_base/evidence.json). These cover [treatment options](https://www.cdc.gov/lung-cancer/treatment/index.html), [diagnosis](https://www.cancer.gov/about-cancer/diagnosis-staging/diagnosis), [non-small cell lung cancer](https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq), [NICE investigations](https://www.nice.org.uk/guidance/ng122/resources/lung-cancer-diagnosis-and-management-pdf-66141655525573#page=11), and two screening trial abstracts, [NLST](https://pubmed.ncbi.nlm.nih.gov/21714641/) and [NELSON](https://pubmed.ncbi.nlm.nih.gov/31995683/). These studies concern screening populations and cannot validate this classifier. The library is curated locally and does not search the web at runtime.
+
+## Automatic classification references
+
+The [15 selected NCI passages](src/rag/knowledge_base/nci.json) cover the three definitions, screening limitations, CT images, diagnostic testing and the scope of non-small cell lung cancer. The 61 excluded entries remain out of scope. The 24 optional passages are searchable for general questions. Three [American Cancer Society excerpts](src/rag/knowledge_base/details.json) add a separate question for each cancer type. The [two NICE records](src/rag/knowledge_base/guidelines.json) carry separate recommendation numbers, dates and applicable labels.
 
 | Model result | Educational content | Guideline scope |
 |---|---|---|
-| Adenocarcinoma | Original 52 and tissue testing | NICE NG122 §1.2.11 when sampling |
-| Large cell carcinoma | Original 51 and tissue testing | Same sampling guidance |
-| Squamous cell carcinoma | Original 50 and tissue testing | Same sampling guidance |
+| Adenocarcinoma | Original 52, relative frequency and tissue markers | NICE NG122 §1.2.11 when sampling |
+| Large cell carcinoma | Original 51, possible locations and microscopy | Same sampling guidance |
+| Squamous cell carcinoma | Original 50, main airways and needle biopsy | Same sampling guidance |
 | Normal | Original 33 and 60, with a separate explanation of the dataset label | NICE NG12 §1.15.1 on clinician review of ordered tests |
 | Uncertain | Original 33 and 34 only | No class-specific guidance |
 | No class selected | No retrieval | None |

@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from src.agents.agent_0_state import ReviewState
 from src.rag.build import CORPUS
+from src.rag.explanations import explain
 
 
 SUMMARIES = CORPUS.with_name("summaries.json")
@@ -59,6 +60,13 @@ def reasoning_agent(state: ReviewState) -> dict:
 
     if explanation and state.get("classification") and state.get("route"):
         explanation["score_note"] = explain_scores(state)
+        if state["route"] == "class_context" and not state.get("retry"):
+            guide = explain(state["prediction"]["predicted_class"], evidence)
+            if guide:
+                explanation["guide"] = guide
+                mode = "Groq · public sources"
+            else:
+                mode = "Local references · Groq explanation unavailable"
     return {
         "explanation": explanation,
         "agent_trace": [{"agent": "reasoning", "status": "COMPLETED" if evidence else "SKIPPED",

@@ -1,6 +1,6 @@
 """LangGraph state. Each worker returns only the fields it updates."""
 import operator
-from typing import Annotated, TypedDict
+from typing import Annotated, NotRequired, TypedDict
 
 import numpy as np
 
@@ -9,6 +9,7 @@ class Upload(TypedDict):
     """The only fields a caller can supply to the four-class graph."""
     upload: bytes
     dicom_input: bool
+    screenshot_name: NotRequired[bool]
 
 
 class ReviewState(TypedDict, total=False):

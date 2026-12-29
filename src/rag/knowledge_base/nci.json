@@ -53,7 +53,7 @@
     "organization": "NCI",
     "source_date": "2024-05-24",
     "reviewed": "2026-12-24",
-    "plain": "Screening can miss lung cancer even when the result looks normal."
+    "plain": "A screening test can look normal even when lung cancer is present. Doctors call this a false negative. Relying on that result alone can delay care if symptoms appear."
   },
   {
     "source": "NCI PDQ — False-positive test results can occur.",
@@ -65,7 +65,7 @@
     "organization": "NCI",
     "source_date": "2024-05-24",
     "reviewed": "2026-12-24",
-    "plain": "A screening test can look abnormal even when there is no cancer."
+    "plain": "An abnormal screening result can turn out to be a false alarm. This is called a false positive and can lead to additional tests even when there is no cancer."
   },
   {
     "source": "NCI PDQ — Definition of lung cancer",
@@ -99,7 +99,7 @@
     "organization": "NCI",
     "source_date": "2026-10-15",
     "reviewed": "2026-12-24",
-    "plain": "Squamous cell carcinoma starts in the thin, flat cells that line the lungs."
+    "plain": "The lungs have a lining made in part of thin, flat cells. These are called squamous cells. Squamous cell carcinoma is a cancer that starts in those cells."
   },
   {
     "source": "NCI PDQ — There are several types of non-small cell lung cancer.",
@@ -111,7 +111,7 @@
     "organization": "NCI",
     "source_date": "2026-10-15",
     "reviewed": "2026-12-24",
-    "plain": "Large cell carcinoma is a lung cancer that can start in different kinds of large cells."
+    "plain": "Large cell carcinoma can start in several kinds of large cells in the lung. “Large” describes the cells themselves. The name tells you nothing about the size of a spot on a scan."
   },
   {
     "source": "NCI PDQ — There are several types of non-small cell lung cancer.",
@@ -123,7 +123,7 @@
     "organization": "NCI",
     "source_date": "2026-10-15",
     "reviewed": "2026-12-24",
-    "plain": "Adenocarcinoma starts in cells that line the tiny air sacs in the lungs. These cells can make mucus."
+    "plain": "Deep in the lungs are tiny air sacs called alveoli. Adenocarcinoma begins in cells that line these sacs and can make substances such as mucus."
   },
   {
     "source": "NCI PDQ — Tests that examine the lungs are used to diagnose and stage non-small cell lung cancer.",
@@ -135,7 +135,7 @@
     "organization": "NCI",
     "source_date": "2026-10-15",
     "reviewed": "2026-12-24",
-    "plain": "A CT scan combines pictures taken from different angles. This app only compares one image at a time."
+    "plain": "A CT scan combines many X-ray pictures taken from different angles. Together they give a detailed view of the body. This app compares just one slice, so it cannot assess the rest of the scan."
   },
   {
     "source": "NCI PDQ — If lung cancer is suspected, you will have a biopsy.",
@@ -147,7 +147,7 @@
     "organization": "NCI",
     "source_date": "2026-10-15",
     "reviewed": "2026-12-24",
-    "plain": "A specialist can look at a sample under a microscope to check for cancer cells."
+    "plain": "A pathologist is a doctor who examines tissue in the lab. They can look at a sample under a microscope to check for cancer cells."
   },
   {
     "source": "NCI PDQ — If lung cancer is suspected, you will have a biopsy.",
@@ -159,7 +159,7 @@
     "organization": "NCI",
     "source_date": "2026-10-15",
     "reviewed": "2026-12-24",
-    "plain": "In a needle biopsy, a doctor takes a small tissue sample. A specialist checks it under a microscope for cancer cells."
+    "plain": "In a needle biopsy, a doctor removes a small piece of lung tissue through the chest wall. A specialist then examines it under a microscope for signs of cancer."
   },
   {
     "source": "NCI PDQ — If lung cancer is suspected, you will have a biopsy.",
@@ -171,6 +171,6 @@
     "organization": "NCI",
     "source_date": "2026-10-15",
     "reviewed": "2026-12-24",
-    "plain": "Lab tests on tissue can help tell one type of cancer from another."
+    "plain": "A biopsy provides a small sample of tissue. A lab can use antibodies to look for specific markers in that sample. These markers help doctors tell different types of cancer apart."
   }
 ]

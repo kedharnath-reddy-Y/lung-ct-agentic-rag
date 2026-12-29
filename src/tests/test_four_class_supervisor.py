@@ -14,11 +14,12 @@ from src.config import CLASS_DISPLAY_NAMES
 @patch.dict(os.environ, {"GROQ_API_KEY": "mock", "RAG_MODEL": "mock"})
 class FourClassSupervisorTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch("src.agents.agent_5_reasoning.explain", return_value=[]))
         self.choose = self.enterContext(patch("src.agents.supervisor.choose_action"))
         self.choose.return_value = "summarize"
         self.image = np.zeros((64, 64, 3), dtype=np.uint8)
         image_bytes = png(self.image)
-        self.views = {"Original": image_bytes, "Grad-CAM": image_bytes}
+        self.views = {"Original": image_bytes}
         self.prediction = dict(model="ResNet50", predicted_class="normal", predicted_label="Normal",
                                probabilities=dict.fromkeys(CLASS_DISPLAY_NAMES.values(), 0.0),
                                confidence=1.0, margin=1.0, entropy=0.0, has_heat=False)
@@ -50,7 +51,7 @@ class FourClassSupervisorTests(unittest.TestCase):
         self.prediction["margin"] = "bad"
         self.assertEqual(self.invoke()["decisions"][-1]["event"], "incomplete classification")
         self.prediction["margin"] = 1.0
-        self.views["Grad-CAM"] = b"broken"
+        self.views["Original"] = b"broken"
         self.assertEqual(self.invoke()["decisions"][-1]["event"], "invalid overlay")
         self.choose.assert_not_called()
 

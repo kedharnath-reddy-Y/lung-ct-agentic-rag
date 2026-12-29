@@ -1,18 +1,18 @@
 {
   "Screening test results may appear to be normal even though lung cancer is present. A person who receives a false-negative test result (one that shows there is no cancer when there really is) may delay seeking medical care even if there are symptoms.": {
     "quote": "Screening test results may appear to be normal even though lung cancer is present.",
-    "summary": "Screening can miss lung cancer even when the result looks normal."
+    "summary": "A screening test can look normal even when lung cancer is present. Doctors call this a false negative. Relying on that result alone can delay care if symptoms appear."
   },
   "Squamous cell carcinoma is a type of lung cancer that forms in the thin, flat cells lining the inside of the lungs.": {
     "quote": "Squamous cell carcinoma is a type of lung cancer that forms in the thin, flat cells lining the inside of the lungs.",
-    "summary": "Squamous cell carcinoma starts in the thin, flat cells that line the lungs."
+    "summary": "The lungs have a lining made in part of thin, flat cells. These are called squamous cells. Squamous cell carcinoma is a cancer that starts in those cells."
   },
   "Large cell carcinoma is a type of lung cancer that may begin in several types of large cells.": {
     "quote": "Large cell carcinoma is a type of lung cancer that may begin in several types of large cells.",
-    "summary": "Large cell carcinoma is a lung cancer that can start in different kinds of large cells."
+    "summary": "Large cell carcinoma can start in several kinds of large cells in the lung. “Large” describes the cells themselves. The name tells you nothing about the size of a spot on a scan."
   },
   "Adenocarcinoma is a type of lung cancer that begins in the cells that line the alveoli and make substances such as mucus.": {
     "quote": "Adenocarcinoma is a type of lung cancer that begins in the cells that line the alveoli and make substances such as mucus.",
-    "summary": "Adenocarcinoma starts in cells that line the tiny air sacs in the lungs. These cells can make mucus."
+    "summary": "Deep in the lungs are tiny air sacs called alveoli. Adenocarcinoma begins in cells that line these sacs and can make substances such as mucus."
   }
 }

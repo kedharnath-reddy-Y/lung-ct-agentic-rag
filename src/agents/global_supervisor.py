@@ -113,7 +113,8 @@ def valid_classification(state):
             and abs(prediction["margin"] - (first - second)) <= 1e-5
             and isinstance(prediction.get("has_heat"), bool)
             and isinstance(state.get("views"), dict)
-            and set(state["views"]) == {"Original", "Grad-CAM"})
+            and (label != "normal" or not prediction["has_heat"])
+            and set(state["views"]) == ({"Original", "Grad-CAM"} if prediction["has_heat"] else {"Original"}))
 
 
 def overlays_intact(state):

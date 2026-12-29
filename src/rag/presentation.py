@@ -4,7 +4,7 @@
 def interpret_result(state):
     prediction = state["prediction"]
     if state.get("route") == "abstain":
-        return "No class selected. The scores and heatmap are shown for comparison only."
+        return "No class selected. The scores are shown for comparison only."
     if state.get("verification_result") and (state.get("explanation") or {}).get("score_note"):
         note = state["explanation"]["score_note"]
         if state.get("route") == "class_context" and prediction["predicted_class"] == "normal":

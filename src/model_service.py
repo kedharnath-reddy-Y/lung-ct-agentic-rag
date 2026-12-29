@@ -67,8 +67,10 @@ class ModelService:
             maps = x.detach().requires_grad_()
             logits = self.model.fc(maps.mean((2, 3)))[0]
             index = int(logits.argmax())
-            grad = torch.autograd.grad(logits[index], maps)[0]
-        heat = (grad.mean((2, 3), keepdim=True) * maps.detach()).sum(1)[0].relu().cpu().numpy()
+            heat = None
+            if CLASSES[index] != "normal":
+                grad = torch.autograd.grad(logits[index], maps)[0]
+                heat = (grad.mean((2, 3), keepdim=True) * maps.detach()).sum(1)[0].relu().cpu().numpy()
         probs = (logits.detach() / self.temperature).softmax(0).cpu().numpy()
         label = CLASSES[index]
         scores = {CLASS_DISPLAY_NAMES[k]: float(v) for k,v in zip(CLASSES, probs)}
@@ -76,7 +78,9 @@ class ModelService:
         prediction = dict(model="ResNet50", predicted_class=label, predicted_label=CLASS_DISPLAY_NAMES[label],
                           confidence=top, probabilities=scores, margin=top-second,
                           entropy=float(-(probs * np.log(probs + 1e-10)).sum()),
-                          has_heat=bool(heat.max() > 0), raw_logits=logits.detach().cpu().tolist())
+                          has_heat=bool(heat is not None and heat.max() > 0), raw_logits=logits.detach().cpu().tolist())
+        if not prediction["has_heat"]:
+            return prediction, None
         heat = cv2.resize(heat, (rgb.shape[1], rgb.shape[0]))
         heat /= max(float(heat.max()), 1e-12)
         colors = cv2.applyColorMap(np.uint8(255 * heat), cv2.COLORMAP_INFERNO)[:, :, ::-1]
@@ -91,6 +95,6 @@ class ModelService:
     def get_gradcam(self, image_path, save_path=None):
         with Image.open(image_path) as image:
             overlay = self.analyze(np.array(image.convert("RGB")))[1]
-        if save_path:
+        if save_path and overlay is not None:
             Image.fromarray(overlay).save(save_path)
         return overlay

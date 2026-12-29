@@ -1,5 +1,6 @@
 """Check a single upload before it reaches the model."""
 from io import BytesIO
+import re
 
 import numpy as np
 from PIL import Image
@@ -17,6 +18,10 @@ def image_pattern(image):
 
 class InputError(ValueError):
     """Only these messages may be shown to the user."""
+
+
+def screenshot_hint(text):
+    return bool(re.search(r"screen[ _-]*(shot|capture)|snipping[ _-]*tool|screengrab", str(text), re.I))
 
 
 def has_toolbar(gray):
@@ -49,6 +54,8 @@ def decode(data, dicom):
                 raise InputError("Use a CT export at least 96 pixels on each side and up to 4 megapixels.")
             if image.mode not in ("RGB", "L", "RGBA", "P") or getattr(image, "n_frames", 1) != 1:
                 raise InputError("Use a single 8-bit PNG or JPEG slice.")
+            if any(screenshot_hint(image.info.get(key, "")) for key in ("Software", "Description", "Title")):
+                raise InputError("Possible screenshot. Upload the original grayscale chest CT export.")
             if image.mode == "RGBA" or "transparency" in image.info:
                 if image.convert("RGBA").getchannel("A").getextrema()[0] != 255:
                     raise InputError("Use a CT export without transparent pixels.")
@@ -68,6 +75,8 @@ def decode(data, dicom):
 
 def preprocess(state):
     try:
+        if state.get("screenshot_name") and not state["dicom_input"]:
+            raise InputError("The filename suggests a screenshot. Upload the original grayscale chest CT export.")
         image = decode(state["upload"], state["dicom_input"])
     except Exception as exc:
         message = ("Use a de-identified, uncompressed, single-frame axial chest CT DICOM."

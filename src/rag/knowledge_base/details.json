@@ -1,0 +1,38 @@
+[
+  {
+    "id": "detail-adenocarcinoma",
+    "kind": "detail",
+    "organization": "ACS",
+    "source": "American Cancer Society · What Is Lung Cancer?",
+    "source_date": "2024-01-29",
+    "reviewed": "2026-12-29",
+    "url": "https://www.cancer.org/cancer/types/lung-cancer/about/what-is.html",
+    "title": "How common is this type?",
+    "text": "the most common type of non-small cell lung cancer",
+    "plain": "Doctors group several lung cancers under the name non-small cell lung cancer (NSCLC). Adenocarcinoma is the most common type in this group."
+  },
+  {
+    "id": "detail-large.cell.carcinoma",
+    "kind": "detail",
+    "organization": "ACS",
+    "source": "American Cancer Society · What Is Lung Cancer?",
+    "source_date": "2024-01-29",
+    "reviewed": "2026-12-29",
+    "url": "https://www.cancer.org/cancer/types/lung-cancer/about/what-is.html",
+    "title": "Where can it develop?",
+    "text": "can appear in any part of the lung",
+    "plain": "Large cell carcinoma can develop anywhere in the lung. Its location alone cannot identify it as large cell carcinoma."
+  },
+  {
+    "id": "detail-squamous.cell.carcinoma",
+    "kind": "detail",
+    "organization": "ACS",
+    "source": "American Cancer Society · What Is Lung Cancer?",
+    "source_date": "2024-01-29",
+    "reviewed": "2026-12-29",
+    "url": "https://www.cancer.org/cancer/types/lung-cancer/about/what-is.html",
+    "title": "What is a bronchus?",
+    "text": "near a main airway (bronchus)",
+    "plain": "A bronchus is a main airway that carries air into the lung. Squamous cell carcinoma often develops near one of these airways, toward the center of the lung."
+  }
+]

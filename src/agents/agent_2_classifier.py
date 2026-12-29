@@ -1,4 +1,4 @@
-"""Run the Kaggle model and keep both images in memory."""
+"""Run the Kaggle model and keep the input and optional heatmap in memory."""
 from functools import lru_cache
 from io import BytesIO
 
@@ -20,5 +20,8 @@ def png(rgb):
 
 def classify(state):
     pred, overlay = service().analyze(state["image"])
-    return dict(prediction=pred, views={"Original": png(state["image"]), "Grad-CAM": png(overlay)},
+    views = {"Original": png(state["image"])}
+    if pred["has_heat"]:
+        views["Grad-CAM"] = png(overlay)
+    return dict(prediction=pred, views=views,
                 agent_trace=[dict(agent="classifier", status="Four scores")])

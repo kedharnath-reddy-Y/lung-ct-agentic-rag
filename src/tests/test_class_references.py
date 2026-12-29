@@ -19,24 +19,24 @@ def verify(label, docs, action="summarize"):
 class ClassReferences(TestCase):
     def test_curated_sources(self):
         docs = build.documents()
-        self.assertEqual(len(docs), 17)
+        self.assertEqual(len(docs), 54)
         self.assertEqual(len({d["text"] for d in docs}), len(docs))
         self.assertEqual({d["original_id"] for d in docs if d["kind"] == "education"},
                          {1, 5, 6, 7, 33, 34, 45, 49, 50, 51, 52, 60, 61, 62, 71})
         for doc in docs:
             self.assertTrue(doc["reviewed"] and doc["source_date"])
-            self.assertTrue(doc["url"].startswith(("https://www.cancer.gov/", "https://www.nice.org.uk/")))
+            self.assertTrue(doc["url"].startswith(("https://www.cancer.gov/", "https://www.nice.org.uk/", "https://www.cancer.org/", "https://pubmed.ncbi.nlm.nih.gov/", "https://www.uspreventiveservicestaskforce.org/", "https://www.cdc.gov/")))
 
     def test_ranked_and_direct_lookup(self):
         for label in CLASSES:
             for retry in (False, True):
                 docs = class_reference.retrieve(label, retry)
-                self.assertEqual(len(docs), 3)
+                self.assertEqual(len(docs), 3 if label == "normal" else 4)
                 self.assertEqual(docs[-1]["id"], "review" if label == "normal" else "sampling")
                 for action in ("quote", "summarize"):
                     result = verify(label, docs, action)
                     self.assertTrue(result["verification_result"])
-                    self.assertEqual([f["citation"] for f in result["reference_facts"]], [1, 2, 3])
+                    self.assertEqual([f["citation"] for f in result["reference_facts"]], list(range(1, len(docs)+1)))
                     self.assertIn(docs[-1]["plain"], result["clinical_reasoning"])
                     for fact in result["reference_facts"]:
                         self.assertIn(fact["quote"], docs[fact["citation"]-1]["text"])

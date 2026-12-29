@@ -38,7 +38,7 @@ class ClassificationTests(unittest.TestCase):
 
     def test_checkpoint(self):
         scores, overlay = service().analyze(np.zeros((128, 128, 3), dtype=np.uint8))
-        self.assertEqual(overlay.shape, (128, 128, 3))
+        self.assertEqual(overlay is not None, scores["has_heat"])
         self.assertAlmostEqual(sum(scores["probabilities"].values()), 1, places=5)
         self.assertEqual(scores["confidence"], max(scores["probabilities"].values()))
 
@@ -49,13 +49,13 @@ class ClassificationTests(unittest.TestCase):
             state.update(reasoning_agent(state))
             checked = verifier_agent(state)
             self.assertTrue(checked["verification_result"], label)
-            self.assertEqual(len(checked["reference_facts"]), 3)
-            guide = state["retrieved_evidence"][2]
+            self.assertEqual(len(checked["reference_facts"]), 3 if label == "normal" else 4)
+            guide = state["retrieved_evidence"][-1]
             self.assertIn(label, guide["applies_to"])
             self.assertEqual(guide["id"], "review" if label == "normal" else "sampling")
             self.assertIn(guide["plain"], checked["clinical_reasoning"])
             state["retrieved_evidence"][1]["url"] = "https://example.org/"
-            self.assertEqual(len(verifier_agent(state)["reference_facts"]), 2)
+            self.assertEqual(len(verifier_agent(state)["reference_facts"]), len(checked["reference_facts"]) - 1)
             quote = checked["reference_facts"][0]["quote"]
             self.assertIn(quote, state["retrieved_evidence"][0]["text"])
             state["prediction"]["predicted_class"] = "normal" if label != "normal" else CLASSES[0]
@@ -90,6 +90,7 @@ class ClassificationTests(unittest.TestCase):
             data = (EXAMPLES / (label + ".png")).read_bytes()
             result = self.graph.invoke({"upload": data, "dicom_input": False})
             self.assertEqual(result["prediction"]["predicted_class"], label)
+            self.assertEqual("Grad-CAM" in result["views"], label != "normal")
             self.assertEqual(result["decisions"][-1]["action"], "finish")
             self.assertEqual(list(result["attempts"]), ["preprocessing", "classifier", "uncertainty_gate",
                                                        "retrieval", "reasoning", "verifier", "report"])
@@ -128,13 +129,14 @@ class ClassificationTests(unittest.TestCase):
         if not hasattr(AppTest, "file_uploader"):
             self.skipTest("Requires Streamlit file uploader testing support")
         app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=60).run()
+        self.assertFalse(app.selectbox)
         for label in CLASSES:
             data = (EXAMPLES / (label + ".png")).read_bytes()
             app.file_uploader[0].set_value(("scan.png", data, "image/png")).run()
             self.assertFalse(app.exception or app.error)
             result = app.session_state["class_result"]
             self.assertEqual(result["prediction"]["predicted_class"], label)
-            self.assertEqual(len(app.get("download_button")), 3)
+            self.assertEqual([button.label for button in app.get("download_button")], ["Download PDF"])
             self.assertTrue(any("Agent workflow" in item.label for item in app.expander))
             guide = result["retrieved_evidence"][-1]
             self.assertTrue(any(guide["plain"] in item.value and guide["url"] in item.value
@@ -179,7 +181,26 @@ class ClassificationTests(unittest.TestCase):
             app.file_uploader[0].set_value(("scan.png", data, "image/png")).run()
             self.assertFalse(app.exception or app.error)
             self.assertTrue(app.session_state["class_result"]["final_report"])
-            self.assertEqual(len(app.get("download_button")), 2)
+            self.assertFalse(app.get("download_button"))
+            self.assertIn("PDF unavailable", app.warning[0].value)
+
+    @unittest.skipUnless(EXAMPLES.is_dir(), "Optional local example files")
+    def test_screenshot_signals_stop_before_classification(self):
+        from io import BytesIO
+        from PIL import Image, PngImagePlugin
+        from streamlit.testing.v1 import AppTest
+        data = (EXAMPLES / "normal.png").read_bytes()
+        metadata = PngImagePlugin.PngInfo()
+        metadata.add_text("Software", "Snipping Tool")
+        stream = BytesIO()
+        with Image.open(BytesIO(data)) as image:
+            image.save(stream, "PNG", pnginfo=metadata)
+        app = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=60).run()
+        for name, content in [("Screen Shot 2026.png", data), ("scan.png", stream.getvalue())]:
+            app.file_uploader[0].set_value((name, content, "image/png")).run()
+            self.assertIn("screenshot", app.error[0].value)
+            self.assertEqual(app.session_state["class_result"]["attempts"], {"preprocessing": 1})
+            self.assertFalse(app.get("download_button"))
 
     def test_non_chest_dicom_is_rejected(self):
         from types import SimpleNamespace

@@ -1,0 +1,102 @@
+[
+  {
+    "id": "symptoms",
+    "organization": "NCI",
+    "source": "NCI · Symptoms of non-small cell lung cancer",
+    "url": "https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq",
+    "source_date": "accessed 2026-12-29",
+    "kind": "education_note",
+    "text": "Lung cancer may cause no symptoms. Possible signs include a persistent or worsening cough, chest pain, difficulty breathing, wheezing, coughing up blood, hoarseness, reduced appetite and unexplained weight loss. Other conditions can also cause these symptoms. NCI advises discussing them with a doctor.",
+    "reviewed": "2026-12-29"
+  },
+  {
+    "id": "risks",
+    "organization": "NCI",
+    "source": "NCI · Lung cancer risk factors",
+    "url": "https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq",
+    "source_date": "accessed 2026-12-29",
+    "kind": "education_note",
+    "text": "Current or past tobacco smoking is the main lung cancer risk factor. Risk rises with how much and how long a person smokes. Other risks include secondhand smoke, radon, workplace exposure to asbestos and family history. A risk factor increases the chance of disease.",
+    "reviewed": "2026-12-29"
+  },
+  {
+    "id": "stage",
+    "organization": "NCI",
+    "source": "NCI · Staging non-small cell lung cancer",
+    "url": "https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq",
+    "source_date": "accessed 2026-12-29",
+    "kind": "education_note",
+    "text": "Stage describes the extent of cancer, including tumor size and whether it has spread within the chest or to distant parts of the body. Some tests used to diagnose cancer also help determine the stage. Staging helps clinicians plan treatment.",
+    "reviewed": "2026-12-29"
+  },
+  {
+    "id": "options",
+    "organization": "NCI",
+    "source": "NCI · Treatment planning for non-small cell lung cancer",
+    "url": "https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq",
+    "source_date": "accessed 2026-12-29",
+    "kind": "education_note",
+    "text": "Treatment options depend on stage, the type of lung cancer, changes in genes such as EGFR and ALK, symptoms and overall health. Knowing the cancer type is only one part of choosing treatment.",
+    "reviewed": "2026-12-29"
+  },
+  {
+    "id": "pet",
+    "organization": "NCI",
+    "source": "NCI · PET scans and staging",
+    "url": "https://www.cancer.gov/types/lung/patient/non-small-cell-lung-treatment-pdq",
+    "source_date": "accessed 2026-12-29",
+    "kind": "education_note",
+    "text": "A PET scan can help with staging. A small amount of radioactive sugar is injected into a vein. The scan shows where the body takes up the sugar. Cancer cells often take up more sugar than normal cells.",
+    "reviewed": "2026-12-29"
+  },
+  {
+    "id": "testing",
+    "organization": "NICE",
+    "source": "NICE NG122 · Choosing diagnostic tests",
+    "url": "https://www.nice.org.uk/guidance/ng122/resources/lung-cancer-diagnosis-and-management-pdf-66141655525573#page=11",
+    "source_date": "NG122",
+    "kind": "guidance_note",
+    "text": "For suspected lung cancer, NICE advises choosing investigations that provide information about both diagnosis and staging while minimizing risk. A test that only identifies the tissue type may leave staging questions unanswered.",
+    "reviewed": "2026-12-29"
+  },
+  {
+    "id": "nlst",
+    "organization": "NEJM",
+    "source": "National Lung Screening Trial · NLST",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/21714641/",
+    "source_date": "2011",
+    "kind": "paper",
+    "text": "The National Lung Screening Trial (NLST) compared low-dose CT screening with chest X-ray screening in people at high risk. Lung cancer mortality was 20% lower in relative terms in the CT group. Under this trial’s screening rules, 96.4% of positive low-dose CT results were false positives. The denominator was positive tests, not all scans.",
+    "reviewed": "2026-12-29"
+  },
+  {
+    "id": "nelson",
+    "organization": "NEJM",
+    "source": "de Koning et al. · NELSON trial",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/31995683/",
+    "source_date": "2020",
+    "kind": "paper",
+    "text": "The NELSON randomized trial compared volume CT screening with no screening in high-risk adults aged 50 to 74. Its primary analysis was in men. Lung cancer mortality was lower with CT screening. Some indeterminate screening results led to additional CT scans.",
+    "reviewed": "2026-12-29"
+  },
+  {
+    "id": "confirmation",
+    "organization": "NCI",
+    "source": "NCI · How Cancer Is Diagnosed",
+    "url": "https://www.cancer.gov/about-cancer/diagnosis-staging/diagnosis",
+    "source_date": "accessed 2026-12-29",
+    "kind": "education_note",
+    "text": "Imaging tests such as CT create pictures that help doctors see possible tumors. In most cases, confirming cancer requires a biopsy. A pathologist examines abnormal tissue under a microscope and runs tests on the cells. The pathology report describes the diagnosis and helps with treatment planning.",
+    "reviewed": "2026-12-29"
+  },
+  {
+    "id": "treatments",
+    "organization": "CDC",
+    "source": "CDC · Treatment of Lung Cancer",
+    "url": "https://www.cdc.gov/lung-cancer/treatment/index.html",
+    "source_date": "accessed 2026-12-29",
+    "kind": "education_note",
+    "reviewed": "2026-12-29",
+    "text": "Treatment for non-small cell lung cancer may involve surgery, chemotherapy, radiation therapy, targeted therapy or combinations of these. Choices depend on the cancer type, how far it has spread and overall health. Molecular testing of the tumor can help doctors consider treatment options."
+  }
+]

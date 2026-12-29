@@ -5,19 +5,21 @@ from copy import deepcopy
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from src.config import CLASSES
-from src.rag.build import CORPUS, GUIDELINES, MANIFEST, documents
+from src.rag.build import BACKGROUND, CORPUS, DETAILS, EVIDENCE, GUIDELINES, MANIFEST, documents
 
 
 def version():
     return tuple(path.stat().st_mtime_ns if path.exists() else 0
-                 for path in (CORPUS, GUIDELINES, MANIFEST))
+                 for path in (BACKGROUND, CORPUS, DETAILS, EVIDENCE, GUIDELINES, MANIFEST))
 
 
 @lru_cache(maxsize=1)
 def index(version):
     docs = documents()
     vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2))
-    matrix = vectorizer.fit_transform([d["text"] + " " + d["source"] for d in docs])
+    texts = [" ".join((d["text"], d["source"], d["id"].replace(".", " "), d.get("plain", "")))
+             for d in docs]
+    matrix = vectorizer.fit_transform(texts)
     return docs, vectorizer, matrix
 
 
@@ -40,7 +42,8 @@ def retrieve(label, retry=False):
         query, context = "false-negative normal screening CT scan pictures", ["ct-series"]
     else:
         query = label.replace(".", " ") + " biopsy tissue microscope cancer cells"
-        context = ["biopsy", "sample", "markers"]
+        context = [{"adenocarcinoma": "markers", "large.cell.carcinoma": "sample",
+                    "squamous.cell.carcinoma": "biopsy"}[label]]
 
     if retry:
         # Direct lookup works even if the ranking service fails.
@@ -54,10 +57,11 @@ def retrieve(label, retry=False):
     primary = next((d for d in ranked if d["id"] == primary_id(label)), None)
     if not primary:
         return []
+    specific = next((d for d in docs if d["id"] == "detail-" + label), None)
     detail = next((d for d in ranked if d["id"] in context), None)
     # A high similarity score alone cannot make a clinical recommendation applicable.
     guide = next((d for d in docs if label in d.get("applies_to", [])), None)
-    return deepcopy([d for d in (primary, detail, guide) if d])
+    return deepcopy([d for d in (primary, specific, detail, guide) if d])
 
 
 def supports(state, doc, quote, summary):
@@ -84,7 +88,9 @@ def context_facts(state, evidence):
     for number, doc in enumerate(evidence[1:], 2):
         if doc not in reviewed:
             continue
-        if doc["kind"] == "guideline" and label in doc["applies_to"]:
+        if doc["id"] == "detail-" + label:
+            title = doc["title"]
+        elif doc["kind"] == "guideline" and label in doc["applies_to"]:
             title = doc["source"]
         else:
             title = titles.get(doc["id"])

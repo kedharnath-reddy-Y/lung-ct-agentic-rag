@@ -13,6 +13,8 @@ def classification_report(state):
     lines.extend(["", state["clinical_reasoning"]])
     for fact in state.get("reference_facts", []):
         doc = state["retrieved_evidence"][fact["citation"] - 1]
+        if (state.get("explanation") or {}).get("guide"):
+            lines.append(fact["text"])
         lines.extend([f'[{fact["citation"]}] {source_name(doc)}', doc["url"]])
     if state.get("verification_result"):
         lines.append(state["verification_notes"])
